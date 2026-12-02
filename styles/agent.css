@@ -1162,10 +1162,10 @@
   background: var(--surface);
   border: 1px solid var(--accent-line);
   border-radius: var(--r-2);
-  padding: 15px 16px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .agent-answer-head {
@@ -1174,6 +1174,8 @@
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line-2);
 }
 
 .agent-answer-title {
@@ -1216,13 +1218,13 @@
 .agent-answer-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .agent-answer-paragraph {
   margin: 0;
   font-size: var(--fs-3);
-  line-height: 1.6;
+  line-height: 1.62;
   color: var(--ink);
 }
 
@@ -1232,7 +1234,7 @@
 }
 
 .agent-md-heading {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   font-weight: 700;
   color: var(--ink-strong);
   line-height: 1.35;
@@ -1250,22 +1252,83 @@
 
 .agent-md-list {
   margin: 0;
-  padding-left: 22px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
   font-size: var(--fs-3);
   line-height: 1.6;
   color: var(--ink);
 }
 
-.agent-md-list li {
-  padding-left: 2px;
+.agent-md-ul {
+  padding-left: 20px;
+  gap: 6px;
 }
 
-.agent-md-list li::marker {
-  color: var(--muted);
-  font-weight: 600;
+.agent-md-ul li::marker {
+  color: var(--accent-text);
+}
+
+.agent-md-ol {
+  list-style: none;
+  padding: 0;
+  gap: 8px;
+  counter-reset: agent-ol;
+}
+
+.agent-md-ol-item {
+  counter-increment: agent-ol;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--r-1);
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+}
+
+.agent-md-ol-item::before {
+  content: counter(agent-ol);
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: var(--fs-1);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.agent-md-ol-content {
+  min-width: 0;
+  flex: 1;
+}
+
+.agent-md-callout {
+  padding: 12px 14px;
+  border-radius: var(--r-1);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-left: 3px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agent-md-callout .agent-md-heading {
+  margin: 0;
+  font-size: var(--fs-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent-ink);
+}
+
+.agent-md-callout .agent-answer-paragraph {
+  color: var(--ink-strong);
 }
 
 .agent-md-code {
