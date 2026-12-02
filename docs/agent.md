@@ -17,6 +17,12 @@ The Agent tab is ChatProb's fourth interactive lab alongside **Generate**, **Eva
 - **Security**: Client-supplied `tools` payloads are rejected with HTTP `400`. `calculate` uses a safe recursive-descent arithmetic parser with zero `eval` or `Function` calls. Synthetic records in `lib/agentData.js` contain no real customer data.
 - **Caps**: `maxSteps` is clamped to `1..6` (default `6`), and each step executes at most `4` tool calls.
 
+## Interaction design & progressive disclosure
+
+- **Explicit start**: Selecting a starter mission opens the goal editor and step-cap controls without making a network call. The loop starts only when the visitor clicks **Run the Agent**.
+- **Readable default trace**: During and after a run, the live step bar and compact trace list summarize each step in plain English (`Look up account "Maya Chen"`, `Inspect order ORD-7712`, etc.) with loop-back connectors showing context growth.
+- **Inspect on click**: Clicking any step pill in the bar or any row in the trace opens a formatted breakdown of context sent, model arguments, and structured server results, with an optional per-tool **Raw JSON** toggle and a full final-request inspector at the bottom.
+
 ## Honesty rule
 
 **Tools ≠ judgment.** Our server executes tools deterministically, while the model still chooses which tools to call and how to interpret the returned facts.

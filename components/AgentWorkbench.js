@@ -14,18 +14,17 @@ import {
   stopAgentRun,
 } from '../lib/agentSession';
 import { readAgentStream } from '../lib/agentStream';
+import {
+  describeStepBarLabel,
+  describeStepHeadline,
+  describeStepSubline,
+  describeToolAction,
+  formatArgsPairs,
+  formatToolResultView,
+} from '../lib/agentFormat';
 import { AGENT_COACH, AGENT_HONESTY } from '../lib/coachCopy';
 import { formatTokenSummary } from '../lib/usage';
 import { formatUsd, rateFor, turnCost } from '../lib/openaiRates';
-
-function formatArgsInline(tc) {
-  if (tc.parsedArgs && typeof tc.parsedArgs === 'object') {
-    const entries = Object.entries(tc.parsedArgs);
-    if (entries.length === 0) return '()';
-    return `(${entries.map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(', ')})`;
-  }
-  return `(${tc.arguments || ''})`;
-}
 
 function formatJsonPretty(value) {
   try {
@@ -77,7 +76,7 @@ function ToolsDrawer({ open, onToggle }) {
         <div className="agent-tools-body">
           <p className="agent-tools-intro">
             Our server sends these {AGENT_TOOL_DOCS.length} function schemas alongside every round of the loop.
-            The model never touches a database or calculator directly — it can only request a tool by name and read the JSON our server returns.
+            The model never touches a database or calculator directly — it can only request a tool by name and read what our server sends back.
           </p>
           <div className="agent-tools-grid">
             {AGENT_TOOL_DOCS.map((tool) => (
@@ -96,6 +95,104 @@ function ToolsDrawer({ open, onToggle }) {
           <p className="agent-tools-boundary">
             <strong>No write tools exist here:</strong> there is no <code>issue_refund</code>, <code>send_email</code>, or <code>update_order</code> tool. Ask the agent to take one of those actions and watch it hit the boundary of its tools.
           </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FormattedToolCall({ tc }) {
+  const [showRaw, setShowRaw] = useState(false);
+  const argPairs = formatArgsPairs(tc.parsedArgs, tc.arguments);
+  const view = tc.status === 'done' ? formatToolResultView(tc.name, tc.result, tc.ok) : null;
+
+  return (
+    <div className="agent-call-card">
+      <div className="agent-call-header">
+        <div className="agent-call-title-group">
+          <span className="agent-call-action">{describeToolAction(tc.name, tc.parsedArgs)}</span>
+          <code className="agent-call-tool-pill">{tc.name}</code>
+        </div>
+        <span
+          className={`agent-call-status ${
+            tc.status === 'running'
+              ? 'is-running'
+              : tc.status === 'stopped'
+                ? 'is-stopped'
+                : tc.ok
+                  ? 'is-ok'
+                  : 'is-err'
+          }`}
+        >
+          {tc.status === 'running'
+            ? 'Running on server…'
+            : tc.status === 'stopped'
+              ? 'Stopped'
+              : tc.ok
+                ? `Server returned · ${tc.durationMs} ms`
+                : `Tool error · ${tc.durationMs} ms`}
+        </span>
+      </div>
+
+      {argPairs.length > 0 && (
+        <div className="agent-call-inputs">
+          <span className="agent-micro-label">Model passed</span>
+          <div className="agent-arg-chips">
+            {argPairs.map((pair) => (
+              <span key={pair.key} className="agent-arg-chip">
+                <span className="agent-arg-key">{pair.key}</span>
+                <span className="agent-arg-val">{pair.value}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {view && (
+        <div className="agent-call-result">
+          <div className="agent-call-result-head">
+            <span className="agent-micro-label">
+              Server returned · appended as <code>role: &quot;tool&quot;</code>
+            </span>
+            <button
+              type="button"
+              className="agent-raw-toggle"
+              aria-expanded={showRaw}
+              onClick={() => setShowRaw((v) => !v)}
+            >
+              {showRaw ? 'Formatted view' : 'Raw JSON'}
+            </button>
+          </div>
+
+          {showRaw ? (
+            <pre className="agent-result-json">{formatJsonPretty(tc.result)}</pre>
+          ) : (
+            <div className={`agent-result-formatted ${tc.ok ? '' : 'is-error'}`}>
+              {view.fields.length > 0 && (
+                <dl className="agent-result-grid">
+                  {view.fields.map((field) => (
+                    <div key={field.label} className="agent-result-kv">
+                      <dt>{field.label}</dt>
+                      <dd>{field.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+
+              {view.lists.map((list) => (
+                <div key={list.title} className="agent-result-list-block">
+                  <div className="agent-result-list-title">{list.title}</div>
+                  <ul className="agent-result-list">
+                    {list.items.map((item, idx) => (
+                      <li key={idx}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+
+              {view.note && <p className="agent-result-note">{view.note}</p>}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -163,9 +260,11 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
   const [session, setSession] = useState(initialAgentSession);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [coachDismissed, setCoachDismissed] = useState(false);
+  const [expandedSteps, setExpandedSteps] = useState({});
   const abortRef = useRef(null);
   const runIdRef = useRef(0);
   const prevResetSignal = useRef(resetSignal);
+  const stepRefs = useRef({});
 
   const abortActive = useCallback(() => {
     if (abortRef.current) {
@@ -176,17 +275,16 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
 
   useEffect(() => () => abortActive(), [abortActive]);
 
-  // Notify parent header whether Reset should be enabled.
   useEffect(() => {
     onDirtyChange?.(isAgentSessionDirty(session));
   }, [session, onDirtyChange]);
 
-  // Respond to the shared header Reset button.
   useEffect(() => {
     if (resetSignal === prevResetSignal.current) return;
     prevResetSignal.current = resetSignal;
     abortActive();
     runIdRef.current += 1;
+    setExpandedSteps({});
     setSession((prev) => resetAgentToPicker(prev));
   }, [resetSignal, abortActive]);
 
@@ -200,6 +298,7 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
     const myRunId = runIdRef.current + 1;
     runIdRef.current = myRunId;
 
+    setExpandedSteps({});
     setSession((prev) => beginAgentRun({ ...prev, task: trimmed, maxSteps: maxStepsValue }));
 
     try {
@@ -218,7 +317,7 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
           const data = await response.json();
           if (data?.error) message = data.error;
         } catch {
-          // ignore JSON parse failure on non-JSON error
+          // ignore non-JSON error
         }
         setSession((prev) => failAgentRun(prev, message));
         return;
@@ -245,16 +344,18 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
     }
   }, [abortActive]);
 
+  // Open the chosen task ready for reading/editing — wait for explicit Run click.
   const handlePickScenario = (scenario) => {
     abortActive();
-    const nextMaxSteps = session.maxSteps;
+    runIdRef.current += 1;
+    setExpandedSteps({});
     setSession((prev) => selectAgentScenario(prev, scenario));
-    executeRun(scenario.task, nextMaxSteps);
   };
 
   const handleBackToPicker = () => {
     abortActive();
     runIdRef.current += 1;
+    setExpandedSteps({});
     setSession((prev) => resetAgentToPicker(prev));
   };
 
@@ -280,9 +381,36 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
     }
   };
 
+  const toggleStep = (stepNum) => {
+    setExpandedSteps((prev) => ({ ...prev, [stepNum]: !prev[stepNum] }));
+  };
+
+  const focusStepFromBar = (stepNum) => {
+    setExpandedSteps((prev) => ({ ...prev, [stepNum]: true }));
+    const node = stepRefs.current[stepNum];
+    if (node && typeof node.scrollIntoView === 'function') {
+      node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  };
+
+  const allExpanded = session.steps.length > 0 && session.steps.every((s) => Boolean(expandedSteps[s.step]));
+  const toggleExpandAll = () => {
+    if (allExpanded) {
+      setExpandedSteps({});
+    } else {
+      const next = {};
+      session.steps.forEach((s) => {
+        next[s.step] = true;
+      });
+      setExpandedSteps(next);
+    }
+  };
+
   const activeScenario = AGENT_SCENARIOS.find((s) => s.id === session.scenarioId) || null;
   const maxMessageCount = session.steps.reduce((acc, s) => Math.max(acc, s.messageCount || 0), 2);
   const loopStepsTaken = session.steps.filter((s) => !s.forcedWrapUp).length;
+  const liveStep = session.status === 'running' ? session.steps[session.steps.length - 1] : null;
+  const totalToolCount = session.steps.reduce((n, s) => n + s.toolCalls.length, 0);
 
   return (
     <div className="agent-workbench" aria-label="Agent loop workbench">
@@ -308,8 +436,8 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
           <header className="agent-picker-head">
             <h1 className="agent-picker-title">Watch an agent loop, step by step.</h1>
             <p className="agent-picker-lead">
-              Each task below needs facts the model does not have in its prompt. Pick one to watch
-              the model call server tools, read what comes back, and loop until it has enough evidence to answer.
+              Each task below needs facts the model does not have in its prompt. Pick one to review
+              the goal, choose a step cap, and run the agent when you are ready.
             </p>
           </header>
 
@@ -325,7 +453,7 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
               >
                 <div className="agent-scenario-top">
                   <span className="agent-scenario-index">Task {idx + 1}</span>
-                  <span className="agent-scenario-run">Run loop →</span>
+                  <span className="agent-scenario-run">Open task →</span>
                 </div>
                 <h2 className="agent-scenario-title">{scenario.title}</h2>
                 <p className="agent-scenario-blurb">{scenario.blurb}</p>
@@ -397,7 +525,7 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
                   ))}
                 </div>
                 <span className="agent-step-cap-hint">
-                  Lower to 2 to watch the server cut the loop off early
+                  Lower to 2 to watch the server stop the loop early
                 </span>
               </div>
 
@@ -411,185 +539,219 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
                   className="agent-run-btn"
                   disabled={!session.task.trim()}
                 >
-                  {session.steps.length > 0 ? 'Run again' : 'Run agent loop'}
+                  {session.steps.length > 0 ? 'Run the Agent again' : 'Run the Agent'}
                 </button>
               )}
             </div>
           </form>
 
+          {session.status === 'idle' && session.steps.length === 0 && (
+            <div className="agent-ready-hint" role="note">
+              <strong>Ready when you are.</strong> Edit the goal or step cap if you want, then click{' '}
+              <strong>Run the Agent</strong> to watch each turn and tool call appear step by step.
+            </div>
+          )}
+
           {session.steps.length > 0 && (
             <div className="agent-loop-meter" aria-live="polite">
-              <div className="agent-loop-meter-stats">
-                <span className="agent-meter-stat">
-                  <strong>Loop steps:</strong> {loopStepsTaken} / {session.maxSteps}
-                </span>
-                <span className="agent-meter-stat">
-                  <strong>Tool calls:</strong> {session.steps.reduce((n, s) => n + s.toolCalls.length, 0)}
-                </span>
-                <span className="agent-meter-stat">
-                  <strong>Context growth:</strong> 2 → {maxMessageCount} messages
-                </span>
-              </div>
-              <div className="agent-loop-pills" aria-label="Loop progress">
-                {session.steps.map((step) => (
-                  <span
-                    key={step.step}
-                    className={`agent-step-pill ${
-                      step.forcedWrapUp
-                        ? 'is-capped'
-                        : step.status === 'complete'
-                          ? 'is-complete'
-                          : step.status === 'stopped'
-                            ? 'is-stopped'
-                            : 'is-active'
-                    }`}
-                  >
-                    {step.forcedWrapUp
-                      ? 'Cap wrap-up'
-                      : step.decision === 'answer'
-                        ? `Step ${step.step} · Answer`
-                        : `Step ${step.step}${step.toolCalls.length ? ` · ${step.toolCalls.length} tool${step.toolCalls.length === 1 ? '' : 's'}` : ''}`}
+              <div className="agent-loop-meter-top">
+                <div className="agent-loop-status-line">
+                  {session.status === 'running' && (
+                    <span className="agent-pulse-dot" aria-hidden="true" />
+                  )}
+                  <span className="agent-loop-status-text">
+                    {session.status === 'running' && liveStep
+                      ? `Happening now — Step ${liveStep.step}: ${describeStepHeadline(liveStep)}`
+                      : session.status === 'done'
+                        ? session.stopReason === 'step_cap'
+                          ? `Paused at the ${session.maxSteps}-step cap after ${totalToolCount} ${totalToolCount === 1 ? 'tool call' : 'tool calls'}`
+                          : `Finished in ${loopStepsTaken} ${loopStepsTaken === 1 ? 'step' : 'steps'} using ${totalToolCount} ${totalToolCount === 1 ? 'tool call' : 'tool calls'}`
+                        : session.status === 'stopped'
+                          ? 'Loop stopped early'
+                          : 'Agent loop did not finish'}
                   </span>
-                ))}
+                </div>
+                <div className="agent-loop-meter-stats">
+                  <span className="agent-meter-stat">
+                    <strong>Steps:</strong> {loopStepsTaken}/{session.maxSteps}
+                  </span>
+                  <span className="agent-meter-stat">
+                    <strong>Context:</strong> 2 → {maxMessageCount} msgs
+                  </span>
+                </div>
+              </div>
+
+              <div className="agent-loop-track" role="navigation" aria-label="Jump to any step in the trace">
+                {session.steps.map((step, idx) => {
+                  const isOpen = Boolean(expandedSteps[step.step]);
+                  return (
+                    <div key={step.step} className="agent-track-node">
+                      <button
+                        type="button"
+                        className={`agent-step-pill ${
+                          step.forcedWrapUp
+                            ? 'is-capped'
+                            : step.status === 'complete'
+                              ? 'is-complete'
+                              : step.status === 'stopped'
+                                ? 'is-stopped'
+                                : 'is-active'
+                        }${isOpen ? ' is-selected' : ''}`}
+                        aria-pressed={isOpen}
+                        onClick={() => focusStepFromBar(step.step)}
+                        title={`Inspect Step ${step.step}`}
+                      >
+                        {describeStepBarLabel(step)}
+                      </button>
+                      {idx < session.steps.length - 1 && (
+                        <span className="agent-track-arrow" aria-hidden="true">→</span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
 
           {session.steps.length > 0 && (
-            <ol className="agent-timeline" aria-label="Agent execution steps">
-              {session.steps.map((step, index) => {
-                const isLast = index === session.steps.length - 1;
-                const loopsAgain = step.decision === 'tools' && (!isLast || session.status === 'running');
-                const promptTokens = step.usage?.prompt_tokens;
-                const completionTokens = step.usage?.completion_tokens;
+            <section className="agent-trace-card" aria-label="Agent execution trace">
+              <header className="agent-trace-head">
+                <div>
+                  <h2 className="agent-trace-title">Trace of what happened</h2>
+                  <p className="agent-trace-hint">
+                    Click any step to open what the model asked for and what our server returned.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="agent-trace-expand-all"
+                  onClick={toggleExpandAll}
+                >
+                  {allExpanded ? 'Collapse all' : 'Expand all'}
+                </button>
+              </header>
 
-                return (
-                  <li key={step.step} className="agent-step-item">
-                    <article
-                      className={`agent-step-card ${step.forcedWrapUp ? 'is-wrap-up' : ''} ${
-                        step.status === 'thinking' || step.status === 'running_tools' ? 'is-live' : ''
-                      }`}
+              <ol className="agent-trace-list">
+                {session.steps.map((step, index) => {
+                  const isLast = index === session.steps.length - 1;
+                  const nextStep = !isLast ? session.steps[index + 1] : null;
+                  const loopsAgain = step.decision === 'tools' && (!isLast || session.status === 'running');
+                  const isOpen = Boolean(expandedSteps[step.step]);
+                  const promptTokens = step.usage?.prompt_tokens;
+                  const completionTokens = step.usage?.completion_tokens;
+
+                  return (
+                    <li
+                      key={step.step}
+                      className="agent-trace-item"
+                      ref={(el) => { stepRefs.current[step.step] = el; }}
                     >
-                      <header className="agent-step-header">
-                        <div className="agent-step-title-group">
+                      <div
+                        className={`agent-trace-row-shell ${isOpen ? 'is-open' : ''} ${
+                          step.forcedWrapUp ? 'is-wrap-up' : ''
+                        } ${step.status === 'thinking' || step.status === 'running_tools' ? 'is-live' : ''}`}
+                      >
+                        <button
+                          type="button"
+                          className="agent-trace-summary"
+                          aria-expanded={isOpen}
+                          onClick={() => toggleStep(step.step)}
+                        >
                           <span className="agent-step-badge">
-                            {step.forcedWrapUp ? 'Step cap wrap-up' : `Step ${step.step}`}
+                            {step.forcedWrapUp ? 'Cap wrap-up' : `Step ${step.step}`}
                           </span>
-                          <span className="agent-step-context">
-                            Sent {step.messageCount} {step.messageCount === 1 ? 'message' : 'messages'} to model
-                          </span>
-                        </div>
-                        <div className="agent-step-meta">
-                          {step.durationMs != null && (
-                            <span>{step.durationMs} ms</span>
-                          )}
-                          {typeof promptTokens === 'number' && (
-                            <span>{promptTokens} in / {completionTokens ?? 0} out tok</span>
-                          )}
-                        </div>
-                      </header>
-
-                      <div className="agent-step-body">
-                        {step.status === 'thinking' && (
-                          <div className="agent-step-live-row">
-                            <span className="agent-pulse-dot" aria-hidden="true" />
-                            <span>
-                              {step.forcedWrapUp
-                                ? 'Step cap reached — server set tool_choice: "none" and asked the model to wrap up…'
-                                : 'Model is reading the conversation and choosing between tool calls or a final answer…'}
+                          <span className="agent-trace-summary-text">
+                            <span className="agent-trace-headline">
+                              {(step.status === 'thinking' || step.status === 'running_tools') && (
+                                <span className="agent-pulse-dot agent-pulse-dot-sm" aria-hidden="true" />
+                              )}
+                              {describeStepHeadline(step)}
                             </span>
-                          </div>
-                        )}
+                            <span className="agent-trace-subline">{describeStepSubline(step)}</span>
+                          </span>
+                          <span className="agent-trace-right">
+                            {step.durationMs != null && (
+                              <span className="agent-trace-time">{step.durationMs} ms</span>
+                            )}
+                            <span className="agent-trace-chevron">
+                              {isOpen ? 'Hide ▴' : 'Inspect ▾'}
+                            </span>
+                          </span>
+                        </button>
 
-                        {step.decision === 'tools' && (
-                          <div className="agent-step-tools-block">
-                            <div className="agent-phase-label">
-                              <span className="agent-phase-tag agent-phase-model">Model requested</span>
+                        {isOpen && (
+                          <div className="agent-trace-detail">
+                            <div className="agent-detail-meta-strip">
                               <span>
-                                {step.toolCalls.length === 1
-                                  ? '1 tool call'
-                                  : `${step.toolCalls.length} tool calls in parallel`}
+                                <strong>Context sent:</strong> {step.messageCount}{' '}
+                                {step.messageCount === 1 ? 'message' : 'messages'}
                               </span>
+                              {typeof promptTokens === 'number' && (
+                                <span>
+                                  <strong>Tokens:</strong> {promptTokens} in · {completionTokens ?? 0} out
+                                </span>
+                              )}
+                              {step.durationMs != null && (
+                                <span>
+                                  <strong>Model round:</strong> {step.durationMs} ms
+                                </span>
+                              )}
                             </div>
 
-                            {step.assistantNote && (
-                              <p className="agent-assistant-note">{step.assistantNote}</p>
+                            {step.status === 'thinking' && (
+                              <div className="agent-step-live-row">
+                                <span className="agent-pulse-dot" aria-hidden="true" />
+                                <span>
+                                  {step.forcedWrapUp
+                                    ? 'Step cap reached — server set tool_choice: "none" and asked the model to wrap up…'
+                                    : 'Model is reading the conversation and choosing between tool calls or a final answer…'}
+                                </span>
+                              </div>
                             )}
 
-                            <div className="agent-call-list">
-                              {step.toolCalls.map((tc) => (
-                                <div key={tc.id} className="agent-call-card">
-                                  <div className="agent-call-request">
-                                    <code className="agent-call-signature">
-                                      {tc.name}
-                                      <span className="agent-call-args">{formatArgsInline(tc)}</span>
-                                    </code>
-                                    <span
-                                      className={`agent-call-status ${
-                                        tc.status === 'running'
-                                          ? 'is-running'
-                                          : tc.status === 'stopped'
-                                            ? 'is-stopped'
-                                            : tc.ok
-                                              ? 'is-ok'
-                                              : 'is-err'
-                                      }`}
-                                    >
-                                      {tc.status === 'running'
-                                        ? 'Running on server…'
-                                        : tc.status === 'stopped'
-                                          ? 'Stopped'
-                                          : tc.ok
-                                            ? `Server returned · ${tc.durationMs} ms`
-                                            : `Tool error · ${tc.durationMs} ms`}
-                                    </span>
-                                  </div>
-
-                                  {tc.status === 'done' && (
-                                    <div className="agent-call-result">
-                                      <div className="agent-phase-label agent-phase-label-sub">
-                                        <span className="agent-phase-tag agent-phase-server">
-                                          Server result → appended as role: &quot;tool&quot;
-                                        </span>
-                                      </div>
-                                      <pre className="agent-result-json">
-                                        {formatJsonPretty(tc.result)}
-                                      </pre>
-                                    </div>
-                                  )}
+                            {step.decision === 'tools' && (
+                              <div className="agent-step-tools-block">
+                                {step.assistantNote && (
+                                  <p className="agent-assistant-note">{step.assistantNote}</p>
+                                )}
+                                <div className="agent-call-list">
+                                  {step.toolCalls.map((tc) => (
+                                    <FormattedToolCall key={tc.id} tc={tc} />
+                                  ))}
                                 </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
+                              </div>
+                            )}
 
-                        {step.decision === 'answer' && (
-                          <div className="agent-phase-label">
-                            <span className="agent-phase-tag agent-phase-answer">
-                              {step.forcedWrapUp ? 'Server forced stop' : 'Model stopped looping'}
-                            </span>
-                            <span>
-                              {step.forcedWrapUp
-                                ? 'No more tools allowed — model summarized what it gathered so far.'
-                                : 'Returned plain text with zero tool calls, ending the loop.'}
-                            </span>
+                            {step.decision === 'answer' && (
+                              <div className="agent-detail-answer-note">
+                                <span className="agent-phase-tag agent-phase-answer">
+                                  {step.forcedWrapUp ? 'Server forced stop' : 'Model ended the loop'}
+                                </span>
+                                <span>
+                                  {step.forcedWrapUp
+                                    ? 'No more tools were allowed (tool_choice: "none"), so the model summarized only what it had already retrieved.'
+                                    : 'The model returned plain text with zero tool calls, which tells our server to exit the loop and show the Final Answer below.'}
+                                </span>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
-                    </article>
 
-                    {loopsAgain && (
-                      <div className="agent-loop-connector" aria-hidden="true">
-                        <span className="agent-loop-connector-line" />
-                        <span className="agent-loop-connector-label">
-                          Appended tool results to messages — looping back to model
-                        </span>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
+                      {loopsAgain && (
+                        <div className="agent-loop-connector" aria-hidden="true">
+                          <span className="agent-loop-connector-line" />
+                          <span className="agent-loop-connector-label">
+                            ↺ Fed tool results back to the model
+                            {nextStep?.messageCount ? ` · context grew to ${nextStep.messageCount} messages` : ''}
+                          </span>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
           )}
 
           {session.answer && (
@@ -621,7 +783,7 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
 
           {session.status === 'stopped' && (
             <div className="agent-status-banner agent-status-stopped" role="status">
-              Loop stopped before the model finished. Edit the goal or step cap and click <strong>Run again</strong> whenever you are ready.
+              Loop stopped before the model finished. Edit the goal or step cap and click <strong>Run the Agent again</strong> whenever you are ready.
             </div>
           )}
 
