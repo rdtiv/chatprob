@@ -92,6 +92,8 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
   const [tableCache, setTableCache] = useState({});
   const requestRef = useRef(0);
   const abortRef = useRef(null);
+  const askInputRef = useRef(null);
+  const askSectionRef = useRef(null);
 
   useEffect(() => () => {
     abortRef.current?.abort();
@@ -205,9 +207,25 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
     }
   };
 
-  const ask = async () => {
+  const focusFollowUp = useCallback((prefill = null) => {
+    if (typeof prefill === 'string') {
+      setDraft(prefill);
+    }
+    requestAnimationFrame(() => {
+      askSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const el = askInputRef.current;
+      if (el) {
+        el.focus();
+        const len = el.value.length;
+        el.setSelectionRange?.(len, len);
+      }
+    });
+  }, []);
+
+  const ask = async (overrideMessage = null) => {
     if (!dataset) return;
-    const message = draft.trim();
+    const raw = typeof overrideMessage === 'string' ? overrideMessage : draft;
+    const message = raw.trim();
     if (!message || loading || atLimit) return;
     if (session.turns.length) {
       const follow = noteFollowUp(session, dataset.id);
@@ -308,6 +326,13 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
     : (dataset?.fields || []);
   const sampleBoundary = cachedTable?.sampleSize ?? dataset?.sample?.length ?? 4;
   const showingAllRows = cachedTable?.status === 'ready' && tableRows.length > sampleBoundary;
+  const hasSettledTurn = session.turns.some((turn) => !turn.live);
+  const askedQuestions = new Set(
+    session.turns.map((turn) => turn.user.trim().toLowerCase()),
+  );
+  const remainingFollowUps = (dataset?.followUps || []).filter(
+    (prompt) => !askedQuestions.has(prompt.trim().toLowerCase()),
+  );
 
   return (
     <div
@@ -437,7 +462,18 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
             const rowsUsed = turn.rowCount ?? dataset.rowCount;
             return (
               <article className="code-turn" key={`${turn.user}-${index}`}>
-                <h3 className="code-ask-label">You asked</h3>
+                <div className="code-ask-head">
+                  <h3 className="code-ask-label">You asked</h3>
+                  {!turn.live && !loading && !atLimit && (
+                    <button
+                      type="button"
+                      className="code-reask-btn"
+                      onClick={() => focusFollowUp(turn.user)}
+                    >
+                      Edit &amp; re-ask
+                    </button>
+                  )}
+                </div>
                 <p className="code-question">{turn.user}</p>
 
                 {(code || (turn.live && turn.livePhase === 'code')) && (
@@ -529,12 +565,12 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                   <section
                     id={`code-turn-${index}-step-3`}
                     className="decision-card code-narrative-card"
-                    aria-label="Step 3: What the run showed"
+                    aria-label="Step 3: Commentary written from the sandbox JSON"
                   >
                     <header className="decision-card-head">
                       <div className="code-step-head">
                         <span className="code-step-badge">Step 3</span>
-                        <h2>Model call 2 wrote the note</h2>
+                        <h2>Model call 2 wrote the commentary</h2>
                       </div>
                       {!turn.live && turn.markdownSource === 'model' && (
                         <span className="code-grounding-pill is-verified">Numbers checked against JSON</span>
@@ -546,7 +582,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                     <CodeMarkdown markdown={turn.markdown} />
                     {!turn.live && turn.markdownSource === 'model' && (
                       <p className="code-grounding-note">
-                        Every number in this note matched the sandbox JSON above. Check whether the story still fits the counts.
+                        Every number in this commentary matched the sandbox JSON above. Check whether the story still fits the counts.
                       </p>
                     )}
                     {!turn.live && turn.markdownSource === 'run' && (
@@ -571,6 +607,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                   dataset={dataset}
                   turn={turn}
                   onSelectStage={(stageId) => jumpToStage(stageId, index)}
+                  onAdjustQuery={!turn.live && !atLimit ? () => focusFollowUp() : undefined}
                 />
 
                 {!turn.live && (receipt || callCount > 0) && (
@@ -606,52 +643,88 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
               This thread reached the {MAX_TURNS}-turn limit. Use Reset to pick a table and start a fresh thread.
             </p>
           ) : (
-            <form
-              className="code-ask"
-              onSubmit={(event) => {
-                event.preventDefault();
-                ask();
-              }}
+            <section
+              ref={askSectionRef}
+              className={hasSettledTurn ? 'decision-card code-step4-card' : 'code-ask-wrap'}
+              aria-label={hasSettledTurn ? 'Step 4: Adjust the question and re-run' : 'Ask a question'}
             >
-              <label htmlFor="code-ask">
-                {session.turns.length ? 'Ask a follow-up about this same table' : 'The question'}
-                <textarea
-                  id="code-ask"
-                  rows={3}
-                  value={draft}
-                  maxLength={2000}
-                  disabled={loading}
-                  onChange={(event) => setDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-                      event.preventDefault();
-                      ask();
-                    }
-                  }}
-                />
-              </label>
-              <div className="code-ask-actions">
-                <button
-                  type="submit"
-                  className="decision-run-button glass-chip"
-                  disabled={loading || !draft.trim()}
-                >
-                  {askLabel(lastTurn, loading)}
-                </button>
-                {loading && (
+              {hasSettledTurn && (
+                <div className="code-step4-head">
+                  <div className="code-step-head">
+                    <span className="code-step-badge is-next">Step 4</span>
+                    <h2>Your turn — adjust the question</h2>
+                  </div>
+                  <p className="code-step-caption">
+                    Change the query or try a prompt below to prove nothing is pre-cooked: Model call 1 writes fresh TypeScript, our server runs it on all {dataset.rowCount} rows, and Model call 2 writes new commentary.
+                  </p>
+                </div>
+              )}
+
+              {hasSettledTurn && remainingFollowUps.length > 0 && (
+                <div className="code-followups" role="group" aria-label="Try changing the question">
+                  {remainingFollowUps.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      className="code-followup-chip"
+                      disabled={loading}
+                      onClick={() => ask(prompt)}
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <form
+                className="code-ask"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  ask();
+                }}
+              >
+                <label htmlFor="code-ask">
+                  {hasSettledTurn ? 'Or write your own question about this table' : 'The question'}
+                  <textarea
+                    ref={askInputRef}
+                    id="code-ask"
+                    rows={3}
+                    value={draft}
+                    placeholder={hasSettledTurn ? 'Ask for a different filter, metric, or comparison…' : undefined}
+                    maxLength={2000}
+                    disabled={loading}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                        event.preventDefault();
+                        ask();
+                      }
+                    }}
+                  />
+                </label>
+                <div className="code-ask-actions">
                   <button
-                    type="button"
-                    className="code-stop-button glass-chip"
-                    onClick={stop}
+                    type="submit"
+                    className="decision-run-button glass-chip"
+                    disabled={loading || !draft.trim()}
                   >
-                    Stop
+                    {askLabel(lastTurn, loading)}
                   </button>
-                )}
-                {!loading && (
-                  <span className="code-ask-hint">⌘↵ or Ctrl↵ to ask</span>
-                )}
-              </div>
-            </form>
+                  {loading && (
+                    <button
+                      type="button"
+                      className="code-stop-button glass-chip"
+                      onClick={stop}
+                    >
+                      Stop
+                    </button>
+                  )}
+                  {!loading && (
+                    <span className="code-ask-hint">⌘↵ or Ctrl↵ to ask</span>
+                  )}
+                </div>
+              </form>
+            </section>
           )}
 
           {error && (

@@ -54,7 +54,7 @@ function Connector({ label, active }) {
   );
 }
 
-export default function CodeFlowDiagram({ dataset, turn = null, onSelectStage }) {
+export default function CodeFlowDiagram({ dataset, turn = null, onSelectStage, onAdjustQuery }) {
   const flow = buildFlowStages(dataset, turn);
 
   return (
@@ -65,7 +65,18 @@ export default function CodeFlowDiagram({ dataset, turn = null, onSelectStage })
       <div className="code-flow-head">
         <span className="code-flow-heading">{flow.heading}</span>
         {flow.mode === 'recap' && (
-          <span className="code-flow-hint">Click any stage to jump to it</span>
+          <div className="code-flow-actions">
+            <span className="code-flow-hint">Click any stage to jump</span>
+            {typeof onAdjustQuery === 'function' && (
+              <button
+                type="button"
+                className="code-flow-loop-btn"
+                onClick={onAdjustQuery}
+              >
+                Adjust question ↺
+              </button>
+            )}
+          </div>
         )}
       </div>
       <div className="code-flow-scroll">
