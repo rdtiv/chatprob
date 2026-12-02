@@ -210,16 +210,106 @@
   color: var(--muted);
 }
 
-.code-sandbox-card {
+.code-sandbox-card,
+.code-narrative-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .code-sandbox-card .decision-card-head,
 .code-narrative-card .decision-card-head {
   flex-wrap: wrap;
   gap: 6px 10px;
+}
+
+.code-answer-frame {
+  border: 1px solid var(--accent-line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r-2);
+  background: rgba(var(--accent-rgb), 0.045);
+  overflow: hidden;
+}
+
+.code-answer-frame.is-live {
+  border-color: var(--warn-line);
+  border-left-color: var(--warn-line);
+}
+
+.code-answer-frame.is-replaced {
+  border-color: var(--warn-line);
+  border-left-color: var(--warn-line);
+  background: var(--warn-bg);
+}
+
+.code-answer-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 5px 8px 5px 12px;
+  border-bottom: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.code-answer-frame.is-replaced .code-answer-bar {
+  border-bottom-color: var(--warn-line);
+  background: rgba(var(--warn-rgb), 0.14);
+}
+
+.code-answer-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: 0 0 auto;
+}
+
+.code-answer-frame.is-live .code-answer-dot {
+  background: var(--warn-line);
+  animation: code-flow-pulse 1.4s ease-in-out infinite;
+}
+
+.code-answer-frame.is-replaced .code-answer-dot {
+  background: var(--warn-ink);
+}
+
+.code-answer-label {
+  font-size: var(--fs-1);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.code-answer-frame.is-replaced .code-answer-label {
+  color: var(--warn-ink);
+}
+
+.code-answer-meta {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-1);
+  color: var(--muted);
+}
+
+.code-answer-body {
+  padding: 14px 16px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .code-answer-frame {
+    background: rgba(var(--accent-rgb), 0.09);
+  }
+
+  .code-answer-frame.is-replaced {
+    background: var(--warn-bg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-answer-frame.is-live .code-answer-dot {
+    animation: none;
+  }
 }
 
 .code-json {
@@ -261,15 +351,22 @@
 }
 
 .code-grounding-note {
-  margin: 8px 0 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+  margin: 0;
   font-size: var(--fs-2);
   line-height: 1.45;
   color: var(--muted);
 }
 
+.code-grounding-note strong {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
 .code-grounding-note.is-warn {
+  color: var(--warn-ink);
+}
+
+.code-grounding-note.is-warn strong {
   color: var(--warn-ink);
 }
 
@@ -977,18 +1074,23 @@
   color: var(--muted);
 }
 
+.code-markdown > :last-child {
+  margin-bottom: 0;
+}
+
 .code-markdown p,
 .code-markdown ul,
 .code-markdown ol {
-  margin: 0 0 8px;
-  font-size: var(--fs-3);
-  line-height: 1.45;
-  color: var(--ink-2);
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink-strong);
 }
 
 .code-markdown h3 {
   margin: 0 0 6px;
   font-size: var(--fs-3);
+  font-weight: 600;
   color: var(--ink-strong);
 }
 
@@ -1000,15 +1102,19 @@
 .code-markdown code {
   font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.9em;
-  padding: 1px 4px;
+  padding: 1px 5px;
   border-radius: var(--r-1);
-  background: var(--ink-wash);
+  background: var(--surface);
+  border: 1px solid var(--line);
   color: var(--ink-strong);
 }
 
 .code-table-wrap {
   overflow-x: auto;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-1);
+  background: var(--surface);
 }
 
 .code-markdown table {
@@ -1022,13 +1128,18 @@
 .code-markdown th,
 .code-markdown td {
   text-align: left;
-  padding: 6px 8px;
+  padding: 7px 10px;
   border-bottom: 1px solid var(--line);
   color: var(--ink-strong);
   white-space: nowrap;
 }
 
+.code-markdown tbody tr:last-child td {
+  border-bottom: 0;
+}
+
 .code-markdown th {
+  background: var(--surface-2);
   color: var(--muted);
   font-weight: 600;
 }

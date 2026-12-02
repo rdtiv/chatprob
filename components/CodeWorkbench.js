@@ -17,9 +17,9 @@ import { applyCodeEvent, readCodeStream, visibleTypeScript } from '../lib/codeSt
 import { formatElapsed } from '../lib/decisionPlayground';
 import { formatUsd, rateFor, turnCost } from '../lib/openaiRates';
 import { formatTokenSummary } from '../lib/usage';
+import CodeAnswerBox from './CodeAnswerBox';
 import CodeFence from './CodeFence';
 import CodeFlowDiagram from './CodeFlowDiagram';
-import CodeMarkdown from './CodeMarkdown';
 
 function askLabel(turn, loading) {
   if (!loading) return 'Ask';
@@ -579,14 +579,20 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                         <span className="code-grounding-pill is-replaced">Draft replaced by server</span>
                       )}
                     </header>
-                    <CodeMarkdown markdown={turn.markdown} />
+                    <CodeAnswerBox
+                      markdown={turn.markdown}
+                      writing={Boolean(turn.live && turn.livePhase === 'markdown')}
+                      replaced={!turn.live && turn.markdownSource === 'run'}
+                      model={turn.model || turn.usage?.model || null}
+                    />
                     {!turn.live && turn.markdownSource === 'model' && (
                       <p className="code-grounding-note">
-                        Every number in this commentary matched the sandbox JSON above. Check whether the story still fits the counts.
+                        <strong>Our check:</strong> Every number in the answer above matched the sandbox JSON. Check whether the story still fits the counts.
                       </p>
                     )}
                     {!turn.live && turn.markdownSource === 'run' && (
                       <p className="code-grounding-note is-warn">
+                        <strong>Our check:</strong>{' '}
                         {turn.ungrounded?.length
                           ? `Model call 2 wrote ${turn.ungrounded.length === 1 ? 'a number' : 'numbers'} not in the sandbox JSON (${turn.ungrounded.join(', ')}), so our server replaced its draft with a table built only from that JSON.`
                           : 'Our server built this table directly from the sandbox JSON.'}
