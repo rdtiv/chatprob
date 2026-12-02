@@ -2,34 +2,35 @@
 
 The third tab. Not a second copy of Evaluate, and not the Generate chat.
 
-**Evaluate** judges one inquiry: a ticket, a mail, or a question, with Choice, Score, and boolean probabilities from Jev. **Analyze** looks at a saved table from the same kind of work. You ask what to count. The model writes TypeScript. This page runs that code on the saved table and writes the result back as markdown. The chip is **Numbers ≠ narrative**.
+**Evaluate** judges one inquiry: a ticket, a mail, or a question, with Choice, Score, and boolean probabilities from Jev. **Analyze** looks at a saved table from the same kind of work. You ask what to count. Model call 1 writes TypeScript from a 4-row sample. Our server runs that code in a sandbox on the full saved table, then Model call 2 writes the note from the sandbox JSON alone. The chip is **Numbers ≠ narrative**.
 
 ## The four tables
 
-Four cards, in the same order as Evaluate. Each card has a title, a short blurb, and one coach line. The rows are synthetic constants in `data/code/`. No customer names. The visitor does not upload a table, and a request cannot replace the rows.
+Four cards, in the same order as Evaluate. Each card has a title, row count, a short blurb, and one coach line. The rows are synthetic constants in `data/code/`. No customer names. The visitor does not upload a table, and a request cannot replace the rows.
 
-| Card | Constant | Suggested first ask |
-| --- | --- | --- |
-| A busy support week | `supportWeeks` | Which week jumped, and which queue takes the longest to close? |
-| Who cancels, and when | `cancelCohorts` | Which month do people leave, and does the new plan leave faster? |
-| Returns over twelve weeks | `rmaLog` | What piled up in the return log, and did remakes and repeats move with it? |
-| Weather we already stored | `weatherHistory` | What was the weather lately — and what is it right now? |
+| Card | Constant | Rows | Suggested first ask |
+| --- | --- | --- | --- |
+| A busy support week | `supportWeeks` | 48 | Which week jumped, and which queue takes the longest to close? |
+| Who cancels, and when | `cancelCohorts` | 36 | Which month do people leave, and does the new plan leave faster? |
+| Returns over twelve weeks | `rmaLog` | 138 | What piled up in the return log, and did remakes and repeats move with it? |
+| Weather we already stored | `weatherHistory` | 90 | What was the weather lately — and what is it right now? |
 
-Picking a card fills the box with that question. You can edit it. **Ask** sends the table id, the question, and earlier turns on that same table. It does not send the rows.
+Picking a card fills the box with that question and adds a collapsible **Peek at the saved table** showing the exact column names and first 4 rows that Model call 1 sees. You can edit the question. **Ask** sends the table id, the question, and earlier turns on that same table. It does not send the rows.
 
 ## What one ask does
 
 `POST /api/code` uses the same stack as Generate: the `openai` package, `OPENAI_API_KEY`, and `OPENAI_BASE_URL` when that is set. It is not the AI Gateway and not Jev. The model is `OPENAI_MODEL` or `gpt-4o-mini`.
 
-1. The server loads the named constant for that id. A body that includes rows, a schema, or code is a 400.
-2. The model writes one TypeScript function, `analyze`, that reads only that constant. The page streams that text as NDJSON `code` events, so the function grows on screen in color (keywords, strings, comments, and types). The block is labeled TypeScript. Copy stays quiet until that function has finished, then it copies the source. The same bar keeps the phase line: Writing the code…, Running it…, Writing it up….
-3. When that reply finishes, the page sends `running` and runs a sandbox. The timeout is one second. There is no network and no disk. `eval` and building functions from strings are off. The table is parsed inside the sandbox, so the code cannot reach back into the server through a row object. The only value that comes back is the JSON from `analyze`, in a `result` event.
-4. A second model call streams the markdown as `markdown` events. Every number in the settled write-up has to appear in that JSON. If the draft invents a count, a `markdown` event with `replace: true` swaps in a table built from the run. `done` ends the turn.
-5. If the code cannot run, the page shows the TypeScript and a short teaching line. It does not crash. **Reset**, or a new ask, aborts the stream.
+1. **Load the saved table.** The server loads the named constant for that id. A body that includes rows, a schema, or code is a 400.
+2. **Step 1 · Model call 1 writes TypeScript.** The first model call sees instructions, prior turns, column names, and only the first 4 sample rows — never the full table. It writes one TypeScript function, `analyze`, that reads only that constant. The page streams that text as NDJSON `code` events so the function grows on screen in color (keywords, strings, comments, and types). Copy stays quiet until the function finishes, and **Stop** cancels the in-flight stream without discarding earlier turns.
+3. **Step 2 · Our server runs it in a sandbox.** When Call 1 finishes, the route sends `running` and executes `analyze()` inside a fresh `node:vm` context on all saved rows. Comments are stripped before the blocked-identifier gate, and a top-level `export` on `analyze` is normalized before type-stripping. The timeout is one second. There is no network and no disk. `eval` and building functions from strings are off. The table is parsed inside the sandbox so the code cannot reach back into the server through a row object. The only value that comes back is the JSON from `analyze`, sent in a `result` event with row count and sandbox milliseconds — and rendered on screen so the learner can inspect the exact handoff before Call 2 runs.
+4. **Step 3 · Model call 2 writes the note.** A second model call receives only the question (plus prior questions on follow-ups) and that sandbox JSON — never the CSV rows or the TypeScript — and streams markdown as `markdown` events. Every number in the settled note is checked against the sandbox JSON (allowing standard decimal rounding and percentage scaling of 0–1 ratios, and never misreading ISO dates or hyphenated ranges as negative numbers). The card states whether every number matched (**Numbers checked against JSON**) or whether the server caught ungrounded numbers and replaced the draft with a table built directly from the JSON (**Draft replaced by server**, naming the caught numbers).
+5. **Receipt and exact requests.** `done` ends the turn with the served model, stage timings (`code`, `sandbox`, `note`), summed 2-call token usage (`N + M in · K out · 2 requests`), list-price estimate, and both exact `messages` arrays behind **View what was sent**.
+6. **Teaching errors.** If the sandbox rejects the code, the page shows the TypeScript and a short **Step 2 · The sandbox stopped the code** card explaining the boundary. If the model API fails, a separate alert says so without mislabeling it as a code error.
 
-A follow-up stays on the same table. The next call sees the earlier question and the JSON the sandbox returned. **Reset** is two clicks, same as Generate and Evaluate. It returns to the four cards and clears the thread.
+A follow-up stays on the same table (up to 5 turns per thread). The next Call 1 sees the earlier question and the JSON the sandbox returned; stopped or API-errored turns are omitted from follow-up history. **Reset** is two clicks, same as Generate and Evaluate. It returns to the four cards and clears the thread.
 
-The header chip says **Numbers ≠ narrative**. The two lines on the tab are “You ask. The model writes the counting code. This page runs it on the saved table.” and “The counts come from that run. The write-up can still tell the wrong story — same honesty as Likely ≠ true.”
+The header chip says **Numbers ≠ narrative**. The two lines on the tab are “You ask. The model writes TypeScript from a 4-row sample. Our server runs it on the full saved table.” and “A second model call writes the note from that JSON alone. The write-up can still tell the wrong story — same honesty as Likely ≠ true.”
 
 ## Fixtures
 

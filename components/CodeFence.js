@@ -1,6 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { highlightTypeScript } from '../lib/codeHighlight';
 
+function fallbackCopy(text) {
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.focus();
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  return ok;
+}
+
 export default function CodeFence({ source, writing = false, status = '' }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef(null);
@@ -18,28 +37,17 @@ export default function CodeFence({ source, writing = false, status = '' }) {
 
   const copy = () => {
     if (writing || !source) return;
-    const area = document.createElement('textarea');
-    area.value = source;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.appendChild(area);
-    area.focus();
-    area.select();
-    let ok = false;
-    try {
-      ok = document.execCommand('copy');
-    } catch {
-      ok = false;
+    const write = navigator.clipboard?.writeText;
+    if (typeof write === 'function') {
+      write.call(navigator.clipboard, source).then(
+        () => showCopied(),
+        () => {
+          if (fallbackCopy(source)) showCopied();
+        },
+      );
+      return;
     }
-    area.remove();
-    const pending = navigator.clipboard?.writeText?.(source);
-    if (pending?.then) {
-      pending.then(() => showCopied()).catch(() => {
-        if (ok) showCopied();
-      });
-    }
-    if (ok) showCopied();
+    if (fallbackCopy(source)) showCopied();
   };
 
   return (

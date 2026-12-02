@@ -21,6 +21,7 @@ export default async function handler(req, res) {
     apiKey: process.env.OPENAI_API_KEY,
     baseURL: process.env.OPENAI_BASE_URL || undefined,
   });
+  const requestedModel = process.env.OPENAI_MODEL || 'gpt-4o-mini';
   const controller = new AbortController();
   let closed = false;
   req.on('close', () => {
@@ -30,29 +31,36 @@ export default async function handler(req, res) {
     }
   });
 
-  async function* streamCompletion(messages, maxTokens, signal) {
+  async function* streamCompletion(messages, maxTokens, signal, onMeta) {
     const stream = await openai.chat.completions.create({
-      model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+      model: requestedModel,
       messages,
       temperature: 0.2,
       max_tokens: maxTokens,
       n: 1,
       stream: true,
+      stream_options: { include_usage: true },
     }, { signal });
+    let chunkModel = null;
+    let chunkUsage = null;
     for await (const chunk of stream) {
       if (signal?.aborted || closed) {
         stream.controller?.abort?.();
         return;
       }
+      if (chunk.model) chunkModel = chunk.model;
+      if (chunk.usage) chunkUsage = chunk.usage;
       const text = chunk.choices?.[0]?.delta?.content || '';
       if (text) yield text;
     }
+    onMeta?.({ model: chunkModel || requestedModel, usage: chunkUsage });
   }
 
   try {
     let started = false;
     const outcome = await streamCodeTurn(req.body, {
       signal: controller.signal,
+      model: requestedModel,
       streamText: streamCompletion,
       emit(event) {
         if (closed || controller.signal.aborted) return;

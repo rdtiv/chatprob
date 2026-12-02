@@ -1,24 +1,86 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { CODE_DATASETS, getDataset } from '../lib/codeDatasets';
 import {
+  MAX_TURNS,
   beginRun,
   historyFromTurns,
   initialCodeSession,
+  isThreadAtLimit,
   markRunFailed,
   noteFollowUp,
   pickDataset,
   resetToPicker,
+  stopRun,
 } from '../lib/codeSession';
 import { CODE_COACH } from '../lib/coachCopy';
 import { applyCodeEvent, readCodeStream, visibleTypeScript } from '../lib/codeStream';
+import { formatElapsed } from '../lib/decisionPlayground';
+import { formatUsd, rateFor, turnCost } from '../lib/openaiRates';
+import { formatTokenSummary } from '../lib/usage';
 import CodeFence from './CodeFence';
 import CodeMarkdown from './CodeMarkdown';
 
 function askLabel(turn, loading) {
   if (!loading) return 'Ask';
-  if (turn?.livePhase === 'running') return 'Running it…';
-  if (turn?.livePhase === 'markdown' || turn?.livePhase === 'result') return 'Writing it up…';
-  return 'Writing the code…';
+  if (turn?.livePhase === 'running') return 'Running sandbox…';
+  if (turn?.livePhase === 'markdown' || turn?.livePhase === 'result') return 'Writing note…';
+  return 'Writing TypeScript…';
+}
+
+function formatSandboxMs(ms) {
+  if (!Number.isFinite(ms)) return null;
+  if (ms < 1) return '<1 ms';
+  return `${Math.round(ms)} ms`;
+}
+
+function formatTimingLine(timing) {
+  if (!timing) return null;
+  const parts = [];
+  if (Number.isFinite(timing.codeMs)) parts.push(`code ${formatElapsed(timing.codeMs)}`);
+  if (Number.isFinite(timing.sandboxMs)) parts.push(`sandbox ${formatSandboxMs(timing.sandboxMs)}`);
+  if (Number.isFinite(timing.narrativeMs)) parts.push(`note ${formatElapsed(timing.narrativeMs)}`);
+  return parts.length ? parts.join(' · ') : null;
+}
+
+function receiptLine(turn) {
+  const parts = [];
+  if (turn.model) parts.push(turn.model);
+  const timing = formatTimingLine(turn.timing);
+  if (timing) parts.push(timing);
+  const tokens = formatTokenSummary(turn.usage);
+  if (tokens) parts.push(tokens);
+  const rates = turn.model ? rateFor(turn.model) : null;
+  const cost = rates && turn.usage ? turnCost(turn.usage, rates) : null;
+  if (cost && cost.total > 0) parts.push(formatUsd(cost.total));
+  return parts.join(' · ');
+}
+
+function formatJson(value) {
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+function RequestMessageList({ title, subtitle, messages }) {
+  if (!Array.isArray(messages) || !messages.length) return null;
+  return (
+    <div className="code-request-group">
+      <div className="code-request-head">
+        <strong>{title}</strong>
+        {subtitle ? <span>{subtitle}</span> : null}
+      </div>
+      <ol className="code-request-list">
+        {messages.map((item, idx) => (
+          <li key={idx} className="code-request-item">
+            <span className="code-request-role">{item.role}</span>
+            <pre className="code-request-body">{item.content}</pre>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 }
 
 const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref) {
@@ -34,6 +96,8 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
   }, []);
 
   const dataset = session.datasetId ? getDataset(session.datasetId) : null;
+  const loading = session.status === 'loading';
+  const atLimit = isThreadAtLimit(session.turns);
 
   const reset = useCallback(() => {
     const next = resetToPicker(abortRef.current);
@@ -46,9 +110,19 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
 
   useImperativeHandle(ref, () => ({ reset }), [reset]);
 
+  const stop = useCallback(() => {
+    requestRef.current += 1;
+    setSession((current) => {
+      const next = stopRun(current, abortRef.current);
+      abortRef.current = next.controller;
+      return next.session;
+    });
+    setError(null);
+  }, []);
+
   const pick = (id) => {
     const card = getDataset(id);
-    if (!card || session.status === 'loading') return;
+    if (!card || loading) return;
     abortRef.current?.abort();
     abortRef.current = null;
     requestRef.current += 1;
@@ -60,7 +134,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
   const ask = async () => {
     if (!dataset) return;
     const message = draft.trim();
-    if (!message || session.status === 'loading') return;
+    if (!message || loading || atLimit) return;
     if (session.turns.length) {
       const follow = noteFollowUp(session, dataset.id);
       if (!follow.ok) {
@@ -78,7 +152,19 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
       typescript: '',
       markdown: '',
       error: '',
+      errorKind: null,
       output: null,
+      rowCount: dataset.rowCount,
+      sandboxMs: null,
+      codeMs: null,
+      markdownSource: null,
+      ungrounded: [],
+      replaced: false,
+      model: null,
+      usage: null,
+      timing: null,
+      requests: null,
+      stopped: false,
       live: true,
       livePhase: 'code',
     };
@@ -88,7 +174,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
     });
     setDraft('');
     setError(null);
-    let sawDone = false;
+    let sawTerminal = false;
     try {
       const response = await fetch('/api/code', {
         method: 'POST',
@@ -103,17 +189,18 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
       if (requestId !== requestRef.current) return;
       if (!response.ok || !response.body) {
         const data = await response.json().catch(() => ({}));
+        const msg = data.error || 'The model did not answer. Try again.';
         setSession(markRunFailed({
           ...started.session,
           turns: started.session.turns,
-        }));
+        }, msg));
         setDraft(message);
-        setError(data.error || 'The model did not answer. Try again.');
+        setError(msg);
         return;
       }
       await readCodeStream(response.body, (event) => {
         if (requestId !== requestRef.current) return;
-        if (event.type === 'done') sawDone = true;
+        if (event.type === 'done' || event.type === 'error') sawTerminal = true;
         setSession((current) => {
           if (current.phase !== 'dataset') return current;
           const turns = current.turns.slice();
@@ -127,14 +214,13 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
         });
       }, started.controller.signal);
       if (requestId !== requestRef.current) return;
-      if (!sawDone) {
-        setSession((current) => markRunFailed(current));
-        setError('The model did not answer. Try again.');
+      if (!sawTerminal) {
+        setSession((current) => markRunFailed(current, 'The stream ended before the run finished. Try again.'));
       }
     } catch (fetchError) {
       if (requestId !== requestRef.current) return;
       if (fetchError?.name === 'AbortError') return;
-      setSession(markRunFailed(started.session));
+      setSession(markRunFailed(started.session, 'The model did not answer. Try again.'));
       setDraft(message);
       setError('The model did not answer. Try again.');
     }
@@ -147,7 +233,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
       role="tabpanel"
       aria-labelledby="mode-tab-code"
       hidden={hidden}
-      aria-busy={session.status === 'loading'}
+      aria-busy={loading}
     >
       <ul className="decision-coach">
         {CODE_COACH.map((line) => <li key={line}>{line}</li>)}
@@ -162,7 +248,10 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
               className="decision-card decision-pick code-pick"
               onClick={() => pick(item.id)}
             >
-              <span className="decision-pick-title">{item.title}</span>
+              <span className="code-pick-head">
+                <span className="decision-pick-title">{item.title}</span>
+                <span className="code-pick-meta">{item.rowCount} rows</span>
+              </span>
               <span className="decision-pick-blurb">{item.blurb}</span>
               <span className="code-pick-coach">{item.coach}</span>
             </button>
@@ -173,77 +262,244 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
           <section className="decision-card" aria-label={dataset.title}>
             <header className="decision-card-head">
               <h2>{dataset.title}</h2>
+              <span className="code-meta-pill">{dataset.rowCount} rows · <code>{dataset.constant}</code></span>
             </header>
             <p className="decision-pick-blurb">{dataset.blurb}</p>
             <p className="code-pick-coach">{dataset.coach}</p>
             <p className="decision-note">
-              {dataset.tableLine} The code already has it as <code>{dataset.constant}</code>. You do not upload it.
+              {dataset.tableLine} The sandbox binds it as <code>{dataset.constant}</code> on our server — you do not upload it.
             </p>
+            {dataset.sample?.length > 0 && (
+              <details className="code-disclosure">
+                <summary>
+                  Peek at the saved table (first {dataset.sample.length} of {dataset.rowCount} rows)
+                </summary>
+                <div className="code-disclosure-body">
+                  <p className="code-disclosure-note">
+                    Model call 1 sees only the column names and these {dataset.sample.length} sample rows, never all {dataset.rowCount}. Our server runs the generated TypeScript against every row.
+                  </p>
+                  <div className="code-table-wrap">
+                    <table className="code-sample-table">
+                      <thead>
+                        <tr>
+                          {dataset.fields.map((field) => <th key={field}>{field}</th>)}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dataset.sample.map((row, rowIndex) => (
+                          <tr key={rowIndex}>
+                            {dataset.fields.map((field) => <td key={field}>{row[field]}</td>)}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </details>
+            )}
           </section>
 
           {session.turns.map((turn, index) => {
             const code = visibleTypeScript(turn.typescript);
+            const hasSandboxOutput = turn.output !== null && turn.output !== undefined;
+            const jsonText = hasSandboxOutput ? formatJson(turn.output) : '';
+            const receipt = !turn.live ? receiptLine(turn) : '';
+            const callCount = turn.requests?.narrative ? 2 : (turn.requests?.code ? 1 : 0);
+            const step1Time = turn.timing?.codeMs ?? turn.codeMs;
+            const step2Time = turn.timing?.sandboxMs ?? turn.sandboxMs;
+            const rowsUsed = turn.rowCount ?? dataset.rowCount;
             return (
-            <article className="code-turn" key={`${turn.user}-${index}`}>
-              <h3 className="code-ask-label">You asked</h3>
-              <p className="code-question">{turn.user}</p>
-              {code && (
-                <>
-                  <h3 className="code-ask-label">The code it wrote</h3>
-                  <CodeFence
-                    source={code}
-                    writing={Boolean(turn.live && turn.livePhase === 'code')}
-                    status={turn.live ? askLabel(turn, true) : ''}
-                  />
-                </>
-              )}
-              {turn.live && turn.livePhase === 'running' && (
-                <p className="code-running">Running that count on the saved table.</p>
-              )}
-              {turn.error && (
-                <section className="code-teaching" aria-label="What the code did">
-                  <h2>What the code did</h2>
-                  <p>{turn.error}</p>
-                </section>
-              )}
-              {turn.markdown && (
-                <section className="decision-card" aria-label="What the run showed">
-                  <header className="decision-card-head">
-                    <h2>What the run showed</h2>
-                  </header>
-                  <CodeMarkdown markdown={turn.markdown} />
-                </section>
-              )}
-            </article>
+              <article className="code-turn" key={`${turn.user}-${index}`}>
+                <h3 className="code-ask-label">You asked</h3>
+                <p className="code-question">{turn.user}</p>
+
+                {(code || (turn.live && turn.livePhase === 'code')) && (
+                  <section className="code-step" aria-label="Step 1: TypeScript written by the model">
+                    <div className="code-step-head">
+                      <span className="code-step-badge">Step 1</span>
+                      <h3 className="code-ask-label">Model call 1 wrote TypeScript</h3>
+                      {Number.isFinite(step1Time) && !turn.live && (
+                        <span className="code-step-meta">{formatElapsed(step1Time)}</span>
+                      )}
+                    </div>
+                    <p className="code-step-caption">
+                      Prompted with the column names and 4 sample rows of <code>{dataset.constant}</code>.
+                    </p>
+                    {code ? (
+                      <CodeFence
+                        source={code}
+                        writing={Boolean(turn.live && turn.livePhase === 'code')}
+                        status={turn.live ? askLabel(turn, true) : ''}
+                      />
+                    ) : (
+                      <p className="code-running">Waiting for the first token from Model call 1…</p>
+                    )}
+                  </section>
+                )}
+
+                {turn.live && turn.livePhase === 'running' && (
+                  <section className="code-step" aria-label="Step 2: Running in the server sandbox">
+                    <div className="code-step-head">
+                      <span className="code-step-badge">Step 2</span>
+                      <h3 className="code-ask-label">Our server is running the sandbox</h3>
+                    </div>
+                    <p className="code-running">
+                      Running <code>analyze()</code> against all {rowsUsed} saved rows in a fresh Node sandbox (no network, no disk, 1s limit).
+                    </p>
+                  </section>
+                )}
+
+                {hasSandboxOutput && (
+                  <section className="decision-card code-sandbox-card" aria-label="Step 2: Sandbox JSON output">
+                    <header className="decision-card-head">
+                      <div className="code-step-head">
+                        <span className="code-step-badge">Step 2</span>
+                        <h2>Our server ran it and got JSON</h2>
+                      </div>
+                      <span className="code-meta-pill">
+                        {rowsUsed} rows
+                        {formatSandboxMs(step2Time) ? ` · ${formatSandboxMs(step2Time)}` : ''}
+                        {' · no network or disk'}
+                      </span>
+                    </header>
+                    <pre className="code-json"><code>{jsonText}</code></pre>
+                    <p className="code-step-caption">
+                      Only this JSON is sent to Model call 2. The second call never sees the CSV rows or the TypeScript.
+                    </p>
+                  </section>
+                )}
+
+                {turn.error && turn.errorKind === 'sandbox' && (
+                  <section className="code-teaching" aria-label="Step 2: What the sandbox stopped">
+                    <div className="code-step-head">
+                      <span className="code-step-badge is-warn">Step 2</span>
+                      <h2>The sandbox stopped the code</h2>
+                    </div>
+                    <p>{turn.error}</p>
+                    <p className="code-step-caption">
+                      The server runs <code>analyze()</code> inside a fresh Node VM with no network, no files, no code-from-strings, and a 1-second timeout.
+                    </p>
+                  </section>
+                )}
+
+                {turn.markdown && (
+                  <section className="decision-card code-narrative-card" aria-label="Step 3: What the run showed">
+                    <header className="decision-card-head">
+                      <div className="code-step-head">
+                        <span className="code-step-badge">Step 3</span>
+                        <h2>Model call 2 wrote the note</h2>
+                      </div>
+                      {!turn.live && turn.markdownSource === 'model' && (
+                        <span className="code-grounding-pill is-verified">Numbers checked against JSON</span>
+                      )}
+                      {!turn.live && turn.markdownSource === 'run' && (
+                        <span className="code-grounding-pill is-replaced">Draft replaced by server</span>
+                      )}
+                    </header>
+                    <CodeMarkdown markdown={turn.markdown} />
+                    {!turn.live && turn.markdownSource === 'model' && (
+                      <p className="code-grounding-note">
+                        Every number in this note matched the sandbox JSON above. Check whether the story still fits the counts.
+                      </p>
+                    )}
+                    {!turn.live && turn.markdownSource === 'run' && (
+                      <p className="code-grounding-note is-warn">
+                        {turn.ungrounded?.length
+                          ? `Model call 2 wrote ${turn.ungrounded.length === 1 ? 'a number' : 'numbers'} not in the sandbox JSON (${turn.ungrounded.join(', ')}), so our server replaced its draft with a table built only from that JSON.`
+                          : 'Our server built this table directly from the sandbox JSON.'}
+                      </p>
+                    )}
+                  </section>
+                )}
+
+                {turn.error && turn.errorKind !== 'sandbox' && (
+                  <p className="decision-error" role="alert">{turn.error}</p>
+                )}
+
+                {turn.stopped && (
+                  <p className="code-stopped-note">Stopped before this turn finished.</p>
+                )}
+
+                {!turn.live && (receipt || callCount > 0) && (
+                  <footer className="code-turn-foot">
+                    {receipt && <p className="code-receipt">{receipt}</p>}
+                    {callCount > 0 && (
+                      <details className="code-disclosure">
+                        <summary>
+                          View what was sent ({callCount === 2 ? '2 model calls' : '1 model call'})
+                        </summary>
+                        <div className="code-disclosure-body">
+                          <RequestMessageList
+                            title="Call 1 · Write TypeScript"
+                            subtitle="Sees instructions, prior turns, column names, and 4 sample rows"
+                            messages={turn.requests?.code}
+                          />
+                          <RequestMessageList
+                            title="Call 2 · Write the note"
+                            subtitle="Sees only the question and the sandbox JSON"
+                            messages={turn.requests?.narrative}
+                          />
+                        </div>
+                      </details>
+                    )}
+                  </footer>
+                )}
+              </article>
             );
           })}
 
-          <form
-            className="code-ask"
-            onSubmit={(event) => {
-              event.preventDefault();
-              ask();
-            }}
-          >
-            <label htmlFor="code-ask">
-              {session.turns.length ? 'Ask a follow-up about this same table' : 'The question'}
-              <textarea
-                id="code-ask"
-                rows={3}
-                value={draft}
-                maxLength={2000}
-                disabled={session.status === 'loading'}
-                onChange={(event) => setDraft(event.target.value)}
-              />
-            </label>
-            <button
-              type="submit"
-              className="decision-run-button glass-chip"
-              disabled={session.status === 'loading' || !draft.trim()}
+          {atLimit ? (
+            <p className="decision-note" role="status">
+              This thread reached the {MAX_TURNS}-turn limit. Use Reset to pick a table and start a fresh thread.
+            </p>
+          ) : (
+            <form
+              className="code-ask"
+              onSubmit={(event) => {
+                event.preventDefault();
+                ask();
+              }}
             >
-              {askLabel(session.turns[session.turns.length - 1], session.status === 'loading')}
-            </button>
-          </form>
+              <label htmlFor="code-ask">
+                {session.turns.length ? 'Ask a follow-up about this same table' : 'The question'}
+                <textarea
+                  id="code-ask"
+                  rows={3}
+                  value={draft}
+                  maxLength={2000}
+                  disabled={loading}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                      event.preventDefault();
+                      ask();
+                    }
+                  }}
+                />
+              </label>
+              <div className="code-ask-actions">
+                <button
+                  type="submit"
+                  className="decision-run-button glass-chip"
+                  disabled={loading || !draft.trim()}
+                >
+                  {askLabel(session.turns[session.turns.length - 1], loading)}
+                </button>
+                {loading && (
+                  <button
+                    type="button"
+                    className="code-stop-button glass-chip"
+                    onClick={stop}
+                  >
+                    Stop
+                  </button>
+                )}
+                {!loading && (
+                  <span className="code-ask-hint">⌘↵ or Ctrl↵ to ask</span>
+                )}
+              </div>
+            </form>
+          )}
 
           {error && (
             <p className="decision-error" role="alert">{error}</p>
