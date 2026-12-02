@@ -396,7 +396,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                         ? `Loading all ${dataset.rowCount} rows from ${dataset.file}…`
                         : showingAllRows
                           ? `Showing all ${tableRows.length} rows of ${dataset.file}. Only rows 1–${sampleBoundary} (highlighted) are sent to Model call 1; our server runs the code against all ${tableRows.length}.`
-                          : `Model call 1 sees only the column names and these ${sampleBoundary} sample rows. Our server runs the generated TypeScript against all ${dataset.rowCount}.`}
+                          : `Model call 1 sees only the column names, category values, and these ${sampleBoundary} sample rows. Our server runs the generated TypeScript against all ${dataset.rowCount}.`}
                     </p>
                     {cachedTable?.status === 'error' && (
                       <button
@@ -490,7 +490,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                       )}
                     </div>
                     <p className="code-step-caption">
-                      Prompted with the column names and 4 sample rows of <code>{dataset.constant}</code>.
+                      Prompted with the column names, category values, and 4 sample rows of <code>{dataset.constant}</code>.
                     </p>
                     {code ? (
                       <CodeFence
@@ -627,7 +627,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                         <div className="code-disclosure-body">
                           <RequestMessageList
                             title="Call 1 · Write TypeScript"
-                            subtitle="Sees instructions, prior turns, column names, and 4 sample rows"
+                            subtitle="Sees instructions, prior turns, column names, category values, and 4 sample rows"
                             messages={turn.requests?.code}
                           />
                           <RequestMessageList
