@@ -21,6 +21,8 @@ import {
   describeToolAction,
   formatArgsPairs,
   formatToolResultView,
+  parseAnswerMarkdown,
+  parseInlineMarkdown,
 } from '../lib/agentFormat';
 import { AGENT_COACH, AGENT_HONESTY } from '../lib/coachCopy';
 import { formatTokenSummary } from '../lib/usage';
@@ -34,22 +36,120 @@ function formatJsonPretty(value) {
   }
 }
 
-function renderAnswerParagraphs(text) {
-  if (!text) return null;
-  return text
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter(Boolean)
-    .map((block, index) => (
+function InlineMarkdown({ text }) {
+  const lines = String(text ?? '').split('\n');
+  return lines.map((line, lineIdx) => (
+    <span key={lineIdx}>
+      {parseInlineMarkdown(line).map((tok, tokIdx) => {
+        if (tok.type === 'strong') return <strong key={tokIdx}>{tok.value}</strong>;
+        if (tok.type === 'em') return <em key={tokIdx}>{tok.value}</em>;
+        if (tok.type === 'code') return <code key={tokIdx} className="agent-md-code">{tok.value}</code>;
+        if (tok.type === 'link') {
+          return (
+            <a
+              key={tokIdx}
+              href={tok.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="agent-md-link"
+            >
+              {tok.label}
+            </a>
+          );
+        }
+        return <span key={tokIdx}>{tok.value}</span>;
+      })}
+      {lineIdx < lines.length - 1 && <br />}
+    </span>
+  ));
+}
+
+function AgentMarkdown({ text }) {
+  const blocks = parseAnswerMarkdown(text);
+  if (blocks.length === 0) return null;
+
+  return blocks.map((block, index) => {
+    if (block.type === 'heading') {
+      const Tag = block.level <= 2 ? 'h3' : 'h4';
+      return (
+        <Tag key={index} className={`agent-md-heading agent-md-h${Math.min(block.level, 4)}`}>
+          <InlineMarkdown text={block.text} />
+        </Tag>
+      );
+    }
+    if (block.type === 'ol') {
+      return (
+        <ol key={index} start={block.start !== 1 ? block.start : undefined} className="agent-md-list agent-md-ol">
+          {block.items.map((item, itemIdx) => (
+            <li key={itemIdx}>
+              <InlineMarkdown text={item} />
+            </li>
+          ))}
+        </ol>
+      );
+    }
+    if (block.type === 'ul') {
+      return (
+        <ul key={index} className="agent-md-list agent-md-ul">
+          {block.items.map((item, itemIdx) => (
+            <li key={itemIdx}>
+              <InlineMarkdown text={item} />
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    if (block.type === 'blockquote') {
+      return (
+        <blockquote key={index} className="agent-md-quote">
+          <InlineMarkdown text={block.text} />
+        </blockquote>
+      );
+    }
+    if (block.type === 'code') {
+      return (
+        <pre key={index} className="agent-md-pre">
+          <code>{block.text}</code>
+        </pre>
+      );
+    }
+    if (block.type === 'table') {
+      return (
+        <div key={index} className="agent-md-table-wrap">
+          <table className="agent-md-table">
+            <thead>
+              <tr>
+                {block.header.map((cell, ci) => (
+                  <th key={ci}>
+                    <InlineMarkdown text={cell} />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.rows.map((row, ri) => (
+                <tr key={ri}>
+                  {block.header.map((_, ci) => (
+                    <td key={ci}>
+                      <InlineMarkdown text={row[ci] ?? ''} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    }
+    if (block.type === 'hr') {
+      return <hr key={index} className="agent-md-hr" />;
+    }
+    return (
       <p key={index} className="agent-answer-paragraph">
-        {block.split('\n').map((line, lineIdx, arr) => (
-          <span key={lineIdx}>
-            {line}
-            {lineIdx < arr.length - 1 && <br />}
-          </span>
-        ))}
+        <InlineMarkdown text={block.text} />
       </p>
-    ));
+    );
+  });
 }
 
 function ToolsDrawer({ open, onToggle }) {
@@ -712,7 +812,9 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
                             {step.decision === 'tools' && (
                               <div className="agent-step-tools-block">
                                 {step.assistantNote && (
-                                  <p className="agent-assistant-note">{step.assistantNote}</p>
+                                  <p className="agent-assistant-note">
+                                    <InlineMarkdown text={step.assistantNote} />
+                                  </p>
                                 )}
                                 <div className="agent-call-list">
                                   {step.toolCalls.map((tc) => (
@@ -776,7 +878,7 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
               )}
 
               <div className="agent-answer-body">
-                {renderAnswerParagraphs(session.answer.text)}
+                <AgentMarkdown text={session.answer.text} />
               </div>
             </section>
           )}
