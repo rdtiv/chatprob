@@ -19,9 +19,18 @@ import { buildOutboundMessages, KEEP_ALL, KEEP_TURNS_DEFAULT } from '../lib/cont
 import { knowledgeCutoff } from '../lib/modelFacts';
 import { formatTokenSummary, offeredTools, selectedReplyTokens } from '../lib/usage';
 import { needsCutoffNote, mentionsWeather } from '../lib/cutoffRelevance';
-import { COACH_TEXT_COLOR, COACH_TEXT_TABS, COACH_TEXT_COST, CODE_HONESTY, MODE_SUBTITLE } from '../lib/coachCopy';
+import {
+  AGENT_HONESTY,
+  COACH_TEXT_COLOR,
+  COACH_TEXT_COST,
+  COACH_TEXT_TABS,
+  CODE_HONESTY,
+  MODE_SUBTITLE,
+} from '../lib/coachCopy';
 import DecisionWorkbench from './DecisionWorkbench';
 import CodeWorkbench from './CodeWorkbench';
+import AgentWorkbench from './AgentWorkbench';
+import LandingOverview from './LandingOverview';
 
 // There is deliberately no "watch it be confidently wrong" chip. Every version
 // of that demo depends on the model being bad at something, and gpt-4o-mini is
@@ -74,6 +83,37 @@ const roundPrompt = (item, which) => {
   return item?.usage?.prompt_tokens ?? null;
 };
 
+const MODE_FROM_QUERY = {
+  generate: 'llm',
+  llm: 'llm',
+  evaluate: 'decision',
+  decision: 'decision',
+  analyze: 'code',
+  code: 'code',
+  agent: 'agent',
+};
+
+const QUERY_FOR_MODE = {
+  home: null,
+  llm: 'generate',
+  decision: 'evaluate',
+  code: 'analyze',
+  agent: 'agent',
+};
+
+const RESET_ARIA_BY_MODE = {
+  llm: ['Reset Generate', 'Confirm reset Generate'],
+  decision: ['Reset Evaluate', 'Confirm reset Evaluate'],
+  code: ['Reset Analyze', 'Confirm reset Analyze'],
+  agent: ['Reset Agent', 'Confirm reset Agent'],
+};
+
+const SUBBAR_COPY_BY_MODE = {
+  decision: { honesty: 'Scores ≠ answers', caption: 'Score options into calibrated probabilities without generating text.' },
+  code: { honesty: CODE_HONESTY, caption: 'Run model-written counting code against a saved table.' },
+  agent: { honesty: AGENT_HONESTY, caption: 'Watch a multi-step tool loop unfold live.' },
+};
+
 export default function ChatInterface() {
   const [messages, setMessages] = useState([]);
   const [currentMessage, setCurrentMessage] = useState('');
@@ -91,15 +131,17 @@ export default function ChatInterface() {
   });
   const [coachStep, setCoachStep] = useState(0);
   const [legendWhyOpen, setLegendWhyOpen] = useState(false);
-  const [clearArmed, setClearArmed] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
+  const [decisionDirty, setDecisionDirty] = useState(false);
+  const [agentDirty, setAgentDirty] = useState(false);
+  const [agentResetSignal, setAgentResetSignal] = useState(0);
   // Keyed by follow-up kind ('memory', 'tools'): each one is offered once.
   const [followupsUsed, setFollowupsUsed] = useState({});
   const [storageReady, setStorageReady] = useState(false);
   const [lessonOpen, setLessonOpen] = useState(false);
   const [tokenizer, setTokenizer] = useState(null);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [mode, setMode] = useState('llm');
+  const [mode, setMode] = useState('home');
   const [panelAnchor, setPanelAnchor] = useState({ x: 0, y: 0 });
   const panelId = useId();
   const messagesEndRef = useRef(null);
@@ -122,7 +164,6 @@ export default function ChatInterface() {
   const pendingRef = useRef(null);
   const rafRef = useRef(0);
   const unmountedRef = useRef(false);
-  const clearArmedTimeoutRef = useRef(null);
   const resetArmedTimeoutRef = useRef(null);
   const decisionRef = useRef(null);
   const codeRef = useRef(null);
@@ -135,12 +176,29 @@ export default function ChatInterface() {
     [sampling, setTemperature, setTopP]
   );
 
+  // Sync deep-linked ?mode= on initial load without breaking SSR.
   useEffect(() => {
-    document.title = mode === 'decision'
-      ? 'ChatProb — Evaluate'
-      : mode === 'code'
-        ? 'ChatProb — Analyze'
-        : 'ChatProb — Generate';
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const raw = params.get('mode')?.toLowerCase();
+      if (raw && MODE_FROM_QUERY[raw]) {
+        setMode(MODE_FROM_QUERY[raw]);
+      }
+    } catch {
+      // ignore invalid URL search
+    }
+  }, []);
+
+  useEffect(() => {
+    document.title = mode === 'home'
+      ? 'ChatProb — Four ways modern AI works'
+      : mode === 'decision'
+        ? 'ChatProb — Evaluate'
+        : mode === 'code'
+          ? 'ChatProb — Analyze'
+          : mode === 'agent'
+            ? 'ChatProb — Agent'
+            : 'ChatProb — Generate';
   }, [mode]);
 
   const scrollToBottom = (behavior = 'smooth') => {
@@ -257,7 +315,6 @@ export default function ChatInterface() {
   }, [coachStep, storageReady]);
 
   useEffect(() => () => {
-    if (clearArmedTimeoutRef.current) clearTimeout(clearArmedTimeoutRef.current);
     if (resetArmedTimeoutRef.current) clearTimeout(resetArmedTimeoutRef.current);
   }, []);
 
@@ -610,35 +667,57 @@ export default function ChatInterface() {
     }
     pendingRef.current = null;
     setMessages([]);
+    setFollowupsUsed({});
+    setLessonOpen(false);
     localStorage.removeItem('chatMessages');
   };
 
-  const handleClearClick = () => {
-    if (clearArmed) {
-      if (clearArmedTimeoutRef.current) {
-        clearTimeout(clearArmedTimeoutRef.current);
-        clearArmedTimeoutRef.current = null;
-      }
-      setClearArmed(false);
-      clearChat();
-      return;
-    }
-    setClearArmed(true);
-    clearArmedTimeoutRef.current = setTimeout(() => setClearArmed(false), 3000);
-  };
-
-  const disarmReset = () => {
+  const disarmReset = useCallback(() => {
     if (resetArmedTimeoutRef.current) {
       clearTimeout(resetArmedTimeoutRef.current);
       resetArmedTimeoutRef.current = null;
     }
     setResetArmed(false);
-  };
+  }, []);
+
+  const switchMode = useCallback((nextMode) => {
+    setMode(nextMode);
+    if (nextMode !== 'llm') {
+      setPanelOpen(false);
+      setLegendWhyOpen(false);
+    }
+    disarmReset();
+    try {
+      const url = new URL(window.location.href);
+      const param = QUERY_FOR_MODE[nextMode];
+      if (param) url.searchParams.set('mode', param);
+      else url.searchParams.delete('mode');
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // ignore history errors in non-browser contexts
+    }
+  }, [disarmReset]);
+
+  const handleHomeSelect = useCallback((cardId) => {
+    const target = MODE_FROM_QUERY[cardId] || 'llm';
+    switchMode(target);
+  }, [switchMode]);
+
+  const canReset = mode === 'llm'
+    ? messages.length > 0 || isLoading
+    : mode === 'decision'
+      ? decisionDirty
+      : mode === 'agent'
+        ? agentDirty
+        : mode === 'code';
 
   const handleResetClick = () => {
+    if (!canReset) return;
     if (resetArmed) {
       disarmReset();
-      if (mode === 'code') codeRef.current?.reset();
+      if (mode === 'llm') clearChat();
+      else if (mode === 'code') codeRef.current?.reset();
+      else if (mode === 'agent') setAgentResetSignal((n) => n + 1);
       else decisionRef.current?.reset();
       return;
     }
@@ -866,138 +945,165 @@ export default function ChatInterface() {
     <SamplingProvider value={samplingValue}>
     <div className="app-shell">
       <div className="chat-container" ref={chatContainerRef}>
-        <div className="chat-header glass">
-          <div className="header-actions">
-            <div className="mode-tabs" role="tablist" aria-label="What you are looking at" aria-describedby="mode-subtitle">
-              <button
-                type="button"
-                role="tab"
-                id="mode-tab-llm"
-                className={`mode-tab${mode === 'llm' ? ' is-active' : ''}`}
-                aria-selected={mode === 'llm'}
-                aria-controls="mode-panel-llm"
-                onClick={() => {
-                  setMode('llm');
-                  disarmReset();
-                }}
-              >
-                Generate
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id="mode-tab-decision"
-                className={`mode-tab${mode === 'decision' ? ' is-active' : ''}`}
-                aria-selected={mode === 'decision'}
-                aria-controls="mode-panel-decision"
-                onClick={() => {
-                  setMode('decision');
-                  setPanelOpen(false);
-                  setLegendWhyOpen(false);
-                  disarmReset();
-                }}
-              >
-                Evaluate
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id="mode-tab-code"
-                className={`mode-tab${mode === 'code' ? ' is-active' : ''}`}
-                aria-selected={mode === 'code'}
-                aria-controls="mode-panel-code"
-                onClick={() => {
-                  setMode('code');
-                  setPanelOpen(false);
-                  setLegendWhyOpen(false);
-                  disarmReset();
-                }}
-              >
-                Analyze
-              </button>
+        <header className={`chat-header glass${mode === 'home' ? ' is-home' : ''}`}>
+          {mode === 'home' ? (
+            <div className="header-home-bar">
+              <span className="header-brand-mark">ChatProb</span>
+              <span className="header-home-meta">{MODE_SUBTITLE}</span>
             </div>
-            {mode === 'llm' ? (
-            <>
-            <div className="legend-inline">
-              <span className="legend-item">
-                <span className="legend-swatch legend-swatch-high" />
-                likely
-              </span>
-              <span className="legend-item is-unsure">
-                <span className="legend-swatch legend-swatch-mid" />
-                toss-up
-              </span>
-              <span className="legend-item is-very-unsure">
-                <span className="legend-swatch legend-swatch-low" />
-                long shot
-              </span>
-              <span className="legend-honesty">Likely ≠ true.</span>
-              <button
-                type="button"
-                className="why-button"
-                aria-label="What does this mean?"
-                aria-expanded={legendWhyOpen}
-                onClick={() => setLegendWhyOpen((open) => !open)}
-              >
-                ?
-              </button>
+          ) : (
+            <div className="header-two-tier">
+              <div className="header-nav-row">
+                <button
+                  type="button"
+                  className="header-brand-btn"
+                  onClick={() => switchMode('home')}
+                  aria-label="Back to ChatProb overview"
+                  title="Overview of all four labs"
+                >
+                  <span className="header-brand-grid" aria-hidden="true">⊞</span>
+                  <span>ChatProb</span>
+                </button>
+
+                <div className="mode-tabs" role="tablist" aria-label="What you are looking at" aria-describedby="mode-subtitle">
+                  <button
+                    type="button"
+                    role="tab"
+                    id="mode-tab-llm"
+                    className={`mode-tab${mode === 'llm' ? ' is-active' : ''}`}
+                    aria-selected={mode === 'llm'}
+                    aria-controls="mode-panel-llm"
+                    onClick={() => switchMode('llm')}
+                  >
+                    Generate
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    id="mode-tab-decision"
+                    className={`mode-tab${mode === 'decision' ? ' is-active' : ''}`}
+                    aria-selected={mode === 'decision'}
+                    aria-controls="mode-panel-decision"
+                    onClick={() => switchMode('decision')}
+                  >
+                    Evaluate
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    id="mode-tab-code"
+                    className={`mode-tab${mode === 'code' ? ' is-active' : ''}`}
+                    aria-selected={mode === 'code'}
+                    aria-controls="mode-panel-code"
+                    onClick={() => switchMode('code')}
+                  >
+                    Analyze
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    id="mode-tab-agent"
+                    className={`mode-tab${mode === 'agent' ? ' is-active' : ''}`}
+                    aria-selected={mode === 'agent'}
+                    aria-controls="mode-panel-agent"
+                    onClick={() => switchMode('agent')}
+                  >
+                    Agent
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleResetClick}
+                  disabled={!canReset}
+                  className={`refresh-button is-text glass-chip decision-reset${resetArmed ? ' is-armed' : ''}`}
+                  aria-label={RESET_ARIA_BY_MODE[mode]?.[resetArmed ? 1 : 0] || 'Reset'}
+                >
+                  {resetArmed ? 'Reset?' : 'Reset'}
+                </button>
+              </div>
+
+              <div className="header-subbar">
+                {mode === 'llm' ? (
+                  <>
+                    <div className="legend-inline">
+                      <span className="legend-item">
+                        <span className="legend-swatch legend-swatch-high" />
+                        likely
+                      </span>
+                      <span className="legend-item is-unsure">
+                        <span className="legend-swatch legend-swatch-mid" />
+                        toss-up
+                      </span>
+                      <span className="legend-item is-very-unsure">
+                        <span className="legend-swatch legend-swatch-low" />
+                        long shot
+                      </span>
+                      <span className="legend-honesty">Likely ≠ true.</span>
+                      <button
+                        type="button"
+                        className="why-button"
+                        aria-label="What does this mean?"
+                        aria-expanded={legendWhyOpen}
+                        onClick={() => setLegendWhyOpen((open) => !open)}
+                      >
+                        ?
+                      </button>
+                    </div>
+                    <button
+                      ref={samplingButtonRef}
+                      type="button"
+                      className="sampling-button glass-chip"
+                      aria-expanded={panelOpen}
+                      aria-controls={panelOpen ? panelId : undefined}
+                      onClick={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        setPanelAnchor({ x: rect.left + rect.width / 2, y: rect.bottom });
+                        setPanelOpen((open) => !open);
+                      }}
+                    >
+                      Controls
+                      <span className="control-chip">temp {sampling.temperature.toFixed(1)}</span>
+                      {sampling.stream === false && <span className="control-chip">streaming off</span>}
+                      {sampling.keepTurns != null && (
+                        <span className="control-chip">
+                          {sampling.keepTurns === 0 ? 'memory none' : `memory last ${sampling.keepTurns}`}
+                        </span>
+                      )}
+                      {sampling.tools && <span className="control-chip">tool on</span>}
+                      {sampling.boring && <span className="control-chip">repeatable</span>}
+                    </button>
+                  </>
+                ) : (
+                  <div className="header-mode-strip">
+                    <span className="legend-honesty decision-honesty">
+                      {SUBBAR_COPY_BY_MODE[mode]?.honesty}
+                    </span>
+                    <span className="header-mode-caption">
+                      {SUBBAR_COPY_BY_MODE[mode]?.caption}
+                    </span>
+                  </div>
+                )}
+              </div>
+              <p className="mode-subtitle sr-only" id="mode-subtitle">{MODE_SUBTITLE}</p>
             </div>
-            <button
-              ref={samplingButtonRef}
-              type="button"
-              className="sampling-button glass-chip"
-              aria-expanded={panelOpen}
-              aria-controls={panelOpen ? panelId : undefined}
-              onClick={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                setPanelAnchor({ x: rect.left + rect.width / 2, y: rect.bottom });
-                setPanelOpen((open) => !open);
-              }}
-            >
-              Controls
-              <span className="control-chip">temp {sampling.temperature.toFixed(1)}</span>
-              {sampling.stream === false && <span className="control-chip">streaming off</span>}
-              {sampling.keepTurns != null && (
-                <span className="control-chip">
-                  {sampling.keepTurns === 0 ? 'memory none' : `memory last ${sampling.keepTurns}`}
-                </span>
-              )}
-              {sampling.tools && <span className="control-chip">tool on</span>}
-              {sampling.boring && <span className="control-chip">repeatable</span>}
-            </button>
-          <button
-            onClick={handleClearClick}
-            className="refresh-button is-text glass-chip decision-reset"
-            aria-label={clearArmed ? 'Confirm reset chat history' : 'Reset chat history'}
-          >
-            {clearArmed ? 'Reset?' : 'Reset'}
-          </button>
-            </>
-            ) : (
-              <>
-              <span className="legend-honesty decision-honesty">
-                {mode === 'code' ? CODE_HONESTY : 'Scores ≠ answers'}
-              </span>
-              <button
-                type="button"
-                onClick={handleResetClick}
-                className="refresh-button is-text glass-chip decision-reset"
-                aria-label={
-                  mode === 'code'
-                    ? (resetArmed ? 'Confirm reset Analyze' : 'Reset Analyze')
-                    : (resetArmed ? 'Confirm reset Evaluate' : 'Reset Evaluate')
-                }
-              >
-                {resetArmed ? 'Reset?' : 'Reset'}
-              </button>
-              </>
-            )}
-            <p className="mode-subtitle" id="mode-subtitle">{MODE_SUBTITLE}</p>
-          </div>
-        </div>
+          )}
+        </header>
         {mode === 'llm' && legendWhyOpen && <p className="why-note glass">{COACH_TEXT_COLOR}</p>}
-        <DecisionWorkbench ref={decisionRef} hidden={mode !== 'decision'} />
+        {mode === 'home' && (
+          <LandingOverview onSelectMode={handleHomeSelect} savedChatCount={messages.length} />
+        )}
+        <DecisionWorkbench ref={decisionRef} hidden={mode !== 'decision'} onDirtyChange={setDecisionDirty} />
         <CodeWorkbench ref={codeRef} hidden={mode !== 'code'} />
+        <div
+          id="mode-panel-agent"
+          role="tabpanel"
+          aria-labelledby="mode-tab-agent"
+          className="agent-panel-shell"
+          hidden={mode !== 'agent'}
+        >
+          <AgentWorkbench resetSignal={agentResetSignal} onDirtyChange={setAgentDirty} />
+        </div>
         <div
           className="messages-container"
           id="mode-panel-llm"

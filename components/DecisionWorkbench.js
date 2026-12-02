@@ -283,7 +283,7 @@ function ScenarioFields({ scenario, ticket, locked, readOnly, onChange }) {
   );
 }
 
-const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false }, ref) {
+const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false, onDirtyChange }, ref) {
   const [session, setSession] = useState(initialDecisionSession);
   const [beat, setBeat] = useState(false);
   const [error, setError] = useState(null);
@@ -342,6 +342,10 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
   }, []);
 
   useImperativeHandle(ref, () => ({ reset }), [reset]);
+
+  useEffect(() => {
+    onDirtyChange?.(session.phase !== 'picker' || result != null || error != null);
+  }, [session.phase, result, error, onDirtyChange]);
 
   const pick = (id) => {
     const nextScenario = getScenario(id);
@@ -446,6 +450,15 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
         </section>
       ) : (
         <div className="decision-expand" key={scenario.id}>
+          <div className="workbench-back-row">
+            <button
+              type="button"
+              className="workbench-back-btn"
+              onClick={reset}
+            >
+              ← All situations
+            </button>
+          </div>
           <section className="decision-card" aria-label={SURFACE_LABEL[scenario.surface] || 'Situation'}>
             <header className="decision-card-head decision-ticket-head">
               <h2>{scenario.cardTitle}</h2>
