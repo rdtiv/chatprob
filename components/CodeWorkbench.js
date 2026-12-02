@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Fragment, forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { CODE_DATASETS, getDataset } from '../lib/codeDatasets';
 import {
   MAX_TURNS,
@@ -18,6 +18,7 @@ import { formatElapsed } from '../lib/decisionPlayground';
 import { formatUsd, rateFor, turnCost } from '../lib/openaiRates';
 import { formatTokenSummary } from '../lib/usage';
 import CodeFence from './CodeFence';
+import CodeFlowDiagram from './CodeFlowDiagram';
 import CodeMarkdown from './CodeMarkdown';
 
 function askLabel(turn, loading) {
@@ -87,6 +88,8 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
   const [session, setSession] = useState(initialCodeSession);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState(null);
+  const [tableOpen, setTableOpen] = useState(false);
+  const [tableCache, setTableCache] = useState({});
   const requestRef = useRef(0);
   const abortRef = useRef(null);
 
@@ -98,6 +101,66 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
   const dataset = session.datasetId ? getDataset(session.datasetId) : null;
   const loading = session.status === 'loading';
   const atLimit = isThreadAtLimit(session.turns);
+  const lastTurn = session.turns.length ? session.turns[session.turns.length - 1] : null;
+  const cachedTable = dataset ? tableCache[dataset.id] : null;
+
+  const loadFullTable = useCallback(async (datasetId) => {
+    if (!datasetId) return;
+    setTableCache((current) => {
+      const existing = current[datasetId];
+      if (existing && (existing.status === 'ready' || existing.status === 'loading')) {
+        return current;
+      }
+      return {
+        ...current,
+        [datasetId]: { status: 'loading', rows: null, fields: null, error: null },
+      };
+    });
+    try {
+      const res = await fetch(`/api/code-table?datasetId=${encodeURIComponent(datasetId)}`);
+      if (!res.ok) throw new Error('Could not load the saved table.');
+      const data = await res.json();
+      setTableCache((current) => ({
+        ...current,
+        [datasetId]: {
+          status: 'ready',
+          rows: Array.isArray(data.rows) ? data.rows : [],
+          fields: Array.isArray(data.fields) ? data.fields : null,
+          sampleSize: Number.isFinite(data.sampleSize) ? data.sampleSize : 4,
+          error: null,
+        },
+      }));
+    } catch {
+      setTableCache((current) => ({
+        ...current,
+        [datasetId]: {
+          status: 'error',
+          rows: null,
+          fields: null,
+          error: 'Could not load all rows from the server. Showing the 4 sample rows instead.',
+        },
+      }));
+    }
+  }, []);
+
+  const jumpToStage = useCallback((stageId, turnIndex = null) => {
+    if (stageId === 'table') {
+      if (dataset) {
+        setTableOpen(true);
+        if (!tableCache[dataset.id] || tableCache[dataset.id].status === 'error') {
+          loadFullTable(dataset.id);
+        }
+      }
+      requestAnimationFrame(() => {
+        const el = document.getElementById('code-table-card');
+        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      return;
+    }
+    if (turnIndex === null) return;
+    const el = document.getElementById(`code-turn-${turnIndex}-${stageId}`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [dataset, loadFullTable, tableCache]);
 
   const reset = useCallback(() => {
     const next = resetToPicker(abortRef.current);
@@ -106,6 +169,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
     setSession(next.session);
     setDraft('');
     setError(null);
+    setTableOpen(false);
   }, []);
 
   useImperativeHandle(ref, () => ({ reset }), [reset]);
@@ -128,7 +192,17 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
     requestRef.current += 1;
     setError(null);
     setDraft(card.question);
+    setTableOpen(false);
     setSession(pickDataset(initialCodeSession(), id));
+  };
+
+  const toggleTable = () => {
+    if (!dataset) return;
+    const nextOpen = !tableOpen;
+    setTableOpen(nextOpen);
+    if (nextOpen && (!cachedTable || cachedTable.status === 'error')) {
+      loadFullTable(dataset.id);
+    }
   };
 
   const ask = async () => {
@@ -226,6 +300,15 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
     }
   };
 
+  const tableRows = cachedTable?.status === 'ready' && cachedTable.rows?.length
+    ? cachedTable.rows
+    : (dataset?.sample || []);
+  const tableFields = cachedTable?.fields?.length
+    ? cachedTable.fields
+    : (dataset?.fields || []);
+  const sampleBoundary = cachedTable?.sampleSize ?? dataset?.sample?.length ?? 4;
+  const showingAllRows = cachedTable?.status === 'ready' && tableRows.length > sampleBoundary;
+
   return (
     <div
       className="decision-workbench code-workbench"
@@ -259,7 +342,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
         </section>
       ) : (
         <div className="decision-expand" key={dataset.id}>
-          <section className="decision-card" aria-label={dataset.title}>
+          <section className="decision-card" id="code-table-card" aria-label={dataset.title}>
             <header className="decision-card-head">
               <h2>{dataset.title}</h2>
               <span className="code-meta-pill">{dataset.rowCount} rows · <code>{dataset.constant}</code></span>
@@ -269,35 +352,79 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
             <p className="decision-note">
               {dataset.tableLine} The sandbox binds it as <code>{dataset.constant}</code> on our server — you do not upload it.
             </p>
-            {dataset.sample?.length > 0 && (
-              <details className="code-disclosure">
-                <summary>
-                  Peek at the saved table (first {dataset.sample.length} of {dataset.rowCount} rows)
-                </summary>
+            <div className="code-disclosure">
+              <button
+                type="button"
+                className="code-disclosure-trigger"
+                aria-expanded={tableOpen}
+                onClick={toggleTable}
+              >
+                <span className="code-disclosure-caret" aria-hidden="true">{tableOpen ? '▾' : '▸'}</span>
+                <span>Inspect the saved table (all {dataset.rowCount} rows)</span>
+                <span className="code-disclosure-file">{dataset.file}</span>
+              </button>
+              {tableOpen && (
                 <div className="code-disclosure-body">
-                  <p className="code-disclosure-note">
-                    Model call 1 sees only the column names and these {dataset.sample.length} sample rows, never all {dataset.rowCount}. Our server runs the generated TypeScript against every row.
-                  </p>
-                  <div className="code-table-wrap">
+                  <div className="code-table-toolbar">
+                    <p className="code-disclosure-note">
+                      {cachedTable?.status === 'loading'
+                        ? `Loading all ${dataset.rowCount} rows from ${dataset.file}…`
+                        : showingAllRows
+                          ? `Showing all ${tableRows.length} rows of ${dataset.file}. Only rows 1–${sampleBoundary} (highlighted) are sent to Model call 1; our server runs the code against all ${tableRows.length}.`
+                          : `Model call 1 sees only the column names and these ${sampleBoundary} sample rows. Our server runs the generated TypeScript against all ${dataset.rowCount}.`}
+                    </p>
+                    {cachedTable?.status === 'error' && (
+                      <button
+                        type="button"
+                        className="code-table-retry"
+                        onClick={() => loadFullTable(dataset.id)}
+                      >
+                        Retry full table
+                      </button>
+                    )}
+                  </div>
+                  {cachedTable?.error && (
+                    <p className="code-disclosure-warn">{cachedTable.error}</p>
+                  )}
+                  <div className="code-table-scroll" role="region" aria-label={`All rows of ${dataset.file}`} tabIndex={0}>
                     <table className="code-sample-table">
                       <thead>
                         <tr>
-                          {dataset.fields.map((field) => <th key={field}>{field}</th>)}
+                          <th className="code-row-num" scope="col">#</th>
+                          {tableFields.map((field) => <th key={field} scope="col">{field}</th>)}
                         </tr>
                       </thead>
                       <tbody>
-                        {dataset.sample.map((row, rowIndex) => (
-                          <tr key={rowIndex}>
-                            {dataset.fields.map((field) => <td key={field}>{row[field]}</td>)}
-                          </tr>
-                        ))}
+                        {tableRows.map((row, rowIndex) => {
+                          const isSample = rowIndex < sampleBoundary;
+                          const showDivider = showingAllRows && rowIndex === sampleBoundary;
+                          return (
+                            <Fragment key={rowIndex}>
+                              {showDivider && (
+                                <tr className="code-sample-divider">
+                                  <td colSpan={tableFields.length + 1}>
+                                    ↑ Rows 1–{sampleBoundary} sent to Model call 1 as a schema sample · ↓ Rows {sampleBoundary + 1}–{tableRows.length} stay on our server — only the sandbox sees them
+                                  </td>
+                                </tr>
+                              )}
+                              <tr className={isSample ? 'is-sample-row' : ''}>
+                                <td className="code-row-num">{rowIndex + 1}</td>
+                                {tableFields.map((field) => <td key={field}>{row[field]}</td>)}
+                              </tr>
+                            </Fragment>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
                 </div>
-              </details>
-            )}
+              )}
+            </div>
           </section>
+
+          {session.turns.length === 0 && (
+            <CodeFlowDiagram dataset={dataset} onSelectStage={(stageId) => jumpToStage(stageId, null)} />
+          )}
 
           {session.turns.map((turn, index) => {
             const code = visibleTypeScript(turn.typescript);
@@ -314,7 +441,11 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                 <p className="code-question">{turn.user}</p>
 
                 {(code || (turn.live && turn.livePhase === 'code')) && (
-                  <section className="code-step" aria-label="Step 1: TypeScript written by the model">
+                  <section
+                    id={`code-turn-${index}-step-1`}
+                    className="code-step"
+                    aria-label="Step 1: TypeScript written by the model"
+                  >
                     <div className="code-step-head">
                       <span className="code-step-badge">Step 1</span>
                       <h3 className="code-ask-label">Model call 1 wrote TypeScript</h3>
@@ -338,7 +469,11 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                 )}
 
                 {turn.live && turn.livePhase === 'running' && (
-                  <section className="code-step" aria-label="Step 2: Running in the server sandbox">
+                  <section
+                    id={`code-turn-${index}-step-2`}
+                    className="code-step"
+                    aria-label="Step 2: Running in the server sandbox"
+                  >
                     <div className="code-step-head">
                       <span className="code-step-badge">Step 2</span>
                       <h3 className="code-ask-label">Our server is running the sandbox</h3>
@@ -350,7 +485,11 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                 )}
 
                 {hasSandboxOutput && (
-                  <section className="decision-card code-sandbox-card" aria-label="Step 2: Sandbox JSON output">
+                  <section
+                    id={`code-turn-${index}-step-2`}
+                    className="decision-card code-sandbox-card"
+                    aria-label="Step 2: Sandbox JSON output"
+                  >
                     <header className="decision-card-head">
                       <div className="code-step-head">
                         <span className="code-step-badge">Step 2</span>
@@ -370,7 +509,11 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                 )}
 
                 {turn.error && turn.errorKind === 'sandbox' && (
-                  <section className="code-teaching" aria-label="Step 2: What the sandbox stopped">
+                  <section
+                    id={`code-turn-${index}-step-2`}
+                    className="code-teaching"
+                    aria-label="Step 2: What the sandbox stopped"
+                  >
                     <div className="code-step-head">
                       <span className="code-step-badge is-warn">Step 2</span>
                       <h2>The sandbox stopped the code</h2>
@@ -383,7 +526,11 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                 )}
 
                 {turn.markdown && (
-                  <section className="decision-card code-narrative-card" aria-label="Step 3: What the run showed">
+                  <section
+                    id={`code-turn-${index}-step-3`}
+                    className="decision-card code-narrative-card"
+                    aria-label="Step 3: What the run showed"
+                  >
                     <header className="decision-card-head">
                       <div className="code-step-head">
                         <span className="code-step-badge">Step 3</span>
@@ -419,6 +566,12 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                 {turn.stopped && (
                   <p className="code-stopped-note">Stopped before this turn finished.</p>
                 )}
+
+                <CodeFlowDiagram
+                  dataset={dataset}
+                  turn={turn}
+                  onSelectStage={(stageId) => jumpToStage(stageId, index)}
+                />
 
                 {!turn.live && (receipt || callCount > 0) && (
                   <footer className="code-turn-foot">
@@ -483,7 +636,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                   className="decision-run-button glass-chip"
                   disabled={loading || !draft.trim()}
                 >
-                  {askLabel(session.turns[session.turns.length - 1], loading)}
+                  {askLabel(lastTurn, loading)}
                 </button>
                 {loading && (
                   <button
