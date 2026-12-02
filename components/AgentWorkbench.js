@@ -64,92 +64,125 @@ function InlineMarkdown({ text }) {
   ));
 }
 
+const CALLOUT_HEADING_RE = /^(conclusion|summary|recommendation|bottom line|verdict|takeaway|decision)\b/i;
+
+function renderMarkdownBlock(block, key) {
+  if (block.type === 'heading') {
+    const Tag = block.level <= 2 ? 'h3' : 'h4';
+    return (
+      <Tag key={key} className={`agent-md-heading agent-md-h${Math.min(block.level, 4)}`}>
+        <InlineMarkdown text={block.text} />
+      </Tag>
+    );
+  }
+  if (block.type === 'ol') {
+    return (
+      <ol
+        key={key}
+        start={block.start !== 1 ? block.start : undefined}
+        className="agent-md-list agent-md-ol"
+        style={block.start !== 1 ? { counterReset: `agent-ol ${block.start - 1}` } : undefined}
+      >
+        {block.items.map((item, itemIdx) => (
+          <li key={itemIdx} className="agent-md-ol-item">
+            <div className="agent-md-ol-content">
+              <InlineMarkdown text={item} />
+            </div>
+          </li>
+        ))}
+      </ol>
+    );
+  }
+  if (block.type === 'ul') {
+    return (
+      <ul key={key} className="agent-md-list agent-md-ul">
+        {block.items.map((item, itemIdx) => (
+          <li key={itemIdx}>
+            <InlineMarkdown text={item} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (block.type === 'blockquote') {
+    return (
+      <blockquote key={key} className="agent-md-quote">
+        <InlineMarkdown text={block.text} />
+      </blockquote>
+    );
+  }
+  if (block.type === 'code') {
+    return (
+      <pre key={key} className="agent-md-pre">
+        <code>{block.text}</code>
+      </pre>
+    );
+  }
+  if (block.type === 'table') {
+    return (
+      <div key={key} className="agent-md-table-wrap">
+        <table className="agent-md-table">
+          <thead>
+            <tr>
+              {block.header.map((cell, ci) => (
+                <th key={ci}>
+                  <InlineMarkdown text={cell} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {block.rows.map((row, ri) => (
+              <tr key={ri}>
+                {block.header.map((_, ci) => (
+                  <td key={ci}>
+                    <InlineMarkdown text={row[ci] ?? ''} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+  if (block.type === 'hr') {
+    return <hr key={key} className="agent-md-hr" />;
+  }
+  return (
+    <p key={key} className="agent-answer-paragraph">
+      <InlineMarkdown text={block.text} />
+    </p>
+  );
+}
+
 function AgentMarkdown({ text }) {
   const blocks = parseAnswerMarkdown(text);
   if (blocks.length === 0) return null;
 
-  return blocks.map((block, index) => {
-    if (block.type === 'heading') {
-      const Tag = block.level <= 2 ? 'h3' : 'h4';
-      return (
-        <Tag key={index} className={`agent-md-heading agent-md-h${Math.min(block.level, 4)}`}>
-          <InlineMarkdown text={block.text} />
-        </Tag>
+  const nodes = [];
+  let i = 0;
+  while (i < blocks.length) {
+    const block = blocks[i];
+    if (block.type === 'heading' && CALLOUT_HEADING_RE.test(block.text.trim())) {
+      const group = [block];
+      i += 1;
+      while (i < blocks.length && blocks[i].type !== 'heading' && blocks[i].type !== 'hr') {
+        group.push(blocks[i]);
+        i += 1;
+      }
+      nodes.push(
+        <div key={`callout-${i}`} className="agent-md-callout">
+          {group.map((gBlock, gIdx) => renderMarkdownBlock(gBlock, `c-${gIdx}`))}
+        </div>,
       );
+      continue;
     }
-    if (block.type === 'ol') {
-      return (
-        <ol key={index} start={block.start !== 1 ? block.start : undefined} className="agent-md-list agent-md-ol">
-          {block.items.map((item, itemIdx) => (
-            <li key={itemIdx}>
-              <InlineMarkdown text={item} />
-            </li>
-          ))}
-        </ol>
-      );
-    }
-    if (block.type === 'ul') {
-      return (
-        <ul key={index} className="agent-md-list agent-md-ul">
-          {block.items.map((item, itemIdx) => (
-            <li key={itemIdx}>
-              <InlineMarkdown text={item} />
-            </li>
-          ))}
-        </ul>
-      );
-    }
-    if (block.type === 'blockquote') {
-      return (
-        <blockquote key={index} className="agent-md-quote">
-          <InlineMarkdown text={block.text} />
-        </blockquote>
-      );
-    }
-    if (block.type === 'code') {
-      return (
-        <pre key={index} className="agent-md-pre">
-          <code>{block.text}</code>
-        </pre>
-      );
-    }
-    if (block.type === 'table') {
-      return (
-        <div key={index} className="agent-md-table-wrap">
-          <table className="agent-md-table">
-            <thead>
-              <tr>
-                {block.header.map((cell, ci) => (
-                  <th key={ci}>
-                    <InlineMarkdown text={cell} />
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {block.rows.map((row, ri) => (
-                <tr key={ri}>
-                  {block.header.map((_, ci) => (
-                    <td key={ci}>
-                      <InlineMarkdown text={row[ci] ?? ''} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      );
-    }
-    if (block.type === 'hr') {
-      return <hr key={index} className="agent-md-hr" />;
-    }
-    return (
-      <p key={index} className="agent-answer-paragraph">
-        <InlineMarkdown text={block.text} />
-      </p>
-    );
-  });
+    nodes.push(renderMarkdownBlock(block, `b-${i}`));
+    i += 1;
+  }
+
+  return nodes;
 }
 
 function ToolsDrawer({ open, onToggle }) {
