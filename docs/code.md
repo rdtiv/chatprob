@@ -10,7 +10,7 @@ Four cards, in the same order as Evaluate. Each card has a title, row count, a s
 
 | Card | Constant | Rows | Suggested first ask |
 | --- | --- | --- | --- |
-| A busy support week | `supportWeeks` | 48 | Which week jumped, and which queue takes the longest to close? |
+| A busy support week | `supportWeeks` | 48 | Which week jumped, and which queue takes the most work time per ticket? |
 | Who cancels, and when | `cancelCohorts` | 36 | Which month do people leave, and does the new plan leave faster? |
 | Returns over twelve weeks | `rmaLog` | 138 | What piled up in the return log, and did remakes and repeats move with it? |
 | Weather we already stored | `weatherHistory` | 90 | What was the weather lately — and what is it right now? |
