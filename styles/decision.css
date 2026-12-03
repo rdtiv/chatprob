@@ -1,4 +1,4 @@
-/* Evaluate, and the column Analyze shares with it. Cards, buttons and fields
+/* Decide, and the column Analyze shares with it. Cards, buttons and fields
    come from base.css; the scroll container from shell.css. Cross-file source
    order is load-bearing: keep the @import order in globals.css. */
 
@@ -7,55 +7,6 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-/* The lab's opening notes: a short list with a quiet rule down the side. */
-.decision-coach {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0 0 24px;
-  padding: 0 0 0 16px;
-  border-left: 2px solid var(--line-2);
-}
-
-.decision-coach li {
-  max-width: 68ch;
-  font-size: var(--fs-sm);
-  line-height: 1.55;
-  color: var(--ink-2);
-}
-
-.decision-coach li:first-child {
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.decision-picker {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
-}
-
-.decision-pick {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  width: 100%;
-  min-height: 132px;
-}
-
-.decision-pick-title {
-  font-size: var(--fs-lg);
-  line-height: var(--lh-snug);
-}
-
-.decision-pick-blurb {
-  font-size: var(--fs-sm);
-  line-height: 1.55;
-  color: var(--ink-2);
 }
 
 .decision-expand {
@@ -82,12 +33,6 @@
   }
 }
 
-@media (min-width: 720px) {
-  .decision-picker {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
 .decision-card-head {
   display: flex;
   align-items: baseline;
@@ -108,7 +53,7 @@
   flex-wrap: nowrap;
 }
 
-.decision-ticket-head h2 {
+.decision-ticket-head h3 {
   flex: 0 1 auto;
 }
 
@@ -200,8 +145,39 @@
   font-weight: 600;
 }
 
-.decision-confidence {
+/* "details": the model's confidence number, one tap away. */
+.decision-details {
+  margin-top: 12px;
+}
+
+.decision-details summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--ink-3);
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.decision-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.decision-details[open] summary {
   color: var(--ink-2);
+}
+
+.decision-details .decision-note {
+  margin-top: 4px;
+}
+
+.decision-boolean-readout {
+  font-variant-numeric: tabular-nums;
 }
 
 .decision-note,
@@ -216,20 +192,9 @@
   margin-top: 0;
 }
 
-.decision-key-note code,
-.decision-meta-line {
+.decision-key-note code {
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
-}
-
-.decision-meta-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 0;
-  line-height: 1.5;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
 }
 
 .decision-criteria {
@@ -242,14 +207,10 @@
 }
 
 .decision-run {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin: 8px 0;
+  margin: 8px 0 0;
 }
 
-.decision-run-button:disabled {
+.decision-run .lab-run-button:disabled {
   cursor: progress;
 }
 
@@ -450,13 +411,8 @@
     padding-bottom: max(56px, env(safe-area-inset-bottom));
   }
 
-  .decision-card,
-  .decision-pick {
+  .decision-card {
     padding: 20px;
-  }
-
-  .decision-pick {
-    min-height: 0;
   }
 
   /* A title and its meta share a line only when both fit. */
