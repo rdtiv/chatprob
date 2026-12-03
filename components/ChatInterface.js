@@ -12,7 +12,7 @@ import { SamplingProvider } from './SamplingContext';
 import { FollowProvider, FollowTail, useBrowserLayoutEffect, useStreamFollow } from './useStreamFollow';
 import { loadTokenizer } from '../lib/tokenizer';
 import { TEMP_DEFAULT, TOP_P_DEFAULT, PENALTY_DEFAULT, BORING_SEED } from '../lib/sampling';
-import { pruneForStorage } from '../lib/persistence';
+import { pruneForStorage, restoreSavedMessages, toolRoundOf } from '../lib/persistence';
 import { abortedCompletions, abortedFields, abortedTurn } from '../lib/abortedTurn';
 import { buildOutboundMessages, KEEP_ALL, KEEP_TURNS_DEFAULT } from '../lib/contextWindow';
 import { knowledgeCutoff } from '../lib/modelFacts';
@@ -299,18 +299,10 @@ export default function ChatInterface() {
 
   useEffect(() => {
     try {
-      const savedMessages = localStorage.getItem('chatMessages');
-      if (savedMessages) {
-        const parsed = JSON.parse(savedMessages);
-        if (Array.isArray(parsed)) {
-          const healed = parsed.map((m) => {
-            if (!m?.isStreaming) return m;
-            const { isStreaming, ...rest } = m;
-            return { ...rest, error: true, aborted: true, usage: null, timing: null };
-          });
-          restoredRef.current = healed.length > 0;
-          setMessages(healed);
-        }
+      const restored = restoreSavedMessages(localStorage.getItem('chatMessages'));
+      if (restored) {
+        restoredRef.current = restored.length > 0;
+        setMessages(restored);
       }
       const rawCoach = Number(localStorage.getItem(COACH_KEY)) || 0;
       setCoachStep(Math.min(Math.max(rawCoach, 0), 3));
@@ -791,8 +783,8 @@ export default function ChatInterface() {
     !replyAfterLastUser.isStreaming &&
     !replyAfterLastUser.error &&
     replyAfterLastUser.completions?.some((completion) => completion.tokenProbabilities?.length);
-  const replyUsedTool = !!replyAfterLastUser?.toolCall ||
-    (Array.isArray(replyAfterLastUser?.toolCalls) && replyAfterLastUser.toolCalls.length > 0);
+  // Only a conversation saved before Tools was its own lab can say yes.
+  const replyUsedTool = toolRoundOf(replyAfterLastUser).used;
 
   // "Now change something": each chip turns a Control the visitor has not
   // found yet into one tap, offered straight after a reply that the Control
@@ -893,8 +885,7 @@ export default function ChatInterface() {
   const firstCutoffIndex = messages.findIndex((item, index, arr) => {
     if (item.role !== 'assistant') return false;
     if (item.error) return false;
-    if (item.toolCall) return false;
-    if (Array.isArray(item.toolCalls) && item.toolCalls.length) return false;
+    if (toolRoundOf(item).used) return false;
     if (!knowledgeCutoff(item.usage?.model)) return false;
     const precedingUser = [...arr.slice(0, index)].reverse().find((m) => m.role === 'user');
     return needsCutoffNote(precedingUser);
@@ -1243,7 +1234,7 @@ export default function ChatInterface() {
         {mode === 'llm' && !isLoading && (
           <ChangeSomething
             chips={changeChips.map((chip) => ({ id: chip.id, label: chip.label, link: Boolean(chip.lab), onClick: () => applyChange(chip) }))}
-            note={generateChangeNote(activeExample)}
+            note={generateChangeNote(activeExample, changeChips)}
           />
         )}
         <form onSubmit={handleSubmit} className="message-form" hidden={mode !== 'llm'}>

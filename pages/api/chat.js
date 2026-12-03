@@ -2,7 +2,7 @@ import { OpenAI } from 'openai';
 import { clampTemperature, clampTopP, clampPresencePenalty, clampSeed } from '../../lib/sampling';
 import { getWeather, weatherRequestLine } from '../../lib/weather';
 import { buildUsage } from '../../lib/usage';
-import { runChatTurn } from '../../lib/chatTurn';
+import { runChatTurn, toApiMessages } from '../../lib/chatTurn';
 
 export const config = {
   maxDuration: 60,
@@ -15,28 +15,6 @@ export const config = {
 //                  described to the model)
 //   neither        one JSON body when the turn is finished
 // The turn itself, with the tool round trip, lives in lib/chatTurn.js.
-
-function assistantText(msg) {
-  if (msg.completions?.length) {
-    const active = msg.completions[msg.activeIndex || 0];
-    if (active && typeof active.text === 'string') return active.text;
-  }
-  if (typeof msg.content === 'string') return msg.content;
-  if (msg.content && typeof msg.content.text === 'string') return msg.content.text;
-  return '';
-}
-
-function toApiMessages(messages) {
-  if (!Array.isArray(messages)) return [];
-
-  return messages
-    .map((msg) => {
-      const role = msg.role === 'assistant' || msg.role === 'system' ? msg.role : 'user';
-      const content = role === 'assistant' ? assistantText(msg) : String(msg.content ?? '');
-      return { role, content };
-    })
-    .filter((msg) => msg.content.trim().length > 0);
-}
 
 const VARIETY_SYSTEM_PROMPT =
   'You help people see that language models sample from a next-token distribution. Vary your wording and sentence openings. Keep answers concise (one or two sentences unless asked otherwise).';

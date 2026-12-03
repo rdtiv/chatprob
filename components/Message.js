@@ -8,6 +8,7 @@ import { rateFor, turnCost, formatUsd } from '../lib/openaiRates';
 import { formatTokenSummary, formatUserTokenLine, offeredTools, predictUserTokenLine } from '../lib/usage';
 import { knowledgeCutoff } from '../lib/modelFacts';
 import { mentionsWeather } from '../lib/cutoffRelevance';
+import { toolRoundOf } from '../lib/persistence';
 import { COACH_TEXT_TABS } from '../lib/coachCopy';
 import { formatReplyTiming } from '../lib/replyTiming';
 
@@ -212,16 +213,16 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
     : `Identical until here. All ${comparedCount} replies produced exactly the same tokens up to this point, then chose differently.`;
   const forkNoteCopy = [baseForkCopy, statsLine && `This reply: ${statsLine}.`].filter(Boolean).join(' ');
 
-  const cutoff = (!bare && role === 'assistant' && !message.toolCall && !message.error && message.usage?.model)
+  // A saved reply that came from a tool round trip (Generate made these before
+  // Tools was its own lab) still shows its two cards.
+  const toolRound = toolRoundOf(message);
+  const cutoff = (!bare && role === 'assistant' && !toolRound.used && !message.error && message.usage?.model)
     ? knowledgeCutoff(message.usage.model)
     : null;
   const showCutoffPill = !!cutoff && !isStreaming;
   const showCutoffNote = showCutoffDetail && showCutoffPill;
   const cutoffNoteVisible = cutoffOverride ?? showCutoffNote;
-  const toolCall = message.toolCall || null;
-  const toolResult = message.toolResult || null;
-  const calls = Array.isArray(message.toolCalls) && message.toolCalls.length ? message.toolCalls : (toolCall ? [toolCall] : []);
-  const results = Array.isArray(message.toolResults) && message.toolResults.length ? message.toolResults : (toolResult ? [toolResult] : []);
+  const { calls, results } = toolRound;
   const rounds = Array.isArray(message.usage?.rounds) ? message.usage.rounds : null;
   const spend = message.usage?.prompt_tokens != null
     ? turnCost(message.usage, rateFor(message.usage.model))
