@@ -1,4 +1,7 @@
-/* Split out of globals.css. Cross-file source order is load-bearing: keep the @import order in globals.css. */
+/* Reset, page defaults and the shared component primitives (buttons, chips,
+   cards, fields). Every lab is built from the rules in this file, so a button
+   in Agent is the same button as in Evaluate. Cross-file source order is
+   load-bearing: keep the @import order in globals.css. */
 
 * {
   box-sizing: border-box;
@@ -10,17 +13,25 @@
 html {
   height: 100%;
   overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scrollbar-color: var(--scrollbar) transparent;
+  scrollbar-width: thin;
 }
 
 body {
-  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
-  line-height: 1.6;
-  color: var(--ink-body);
-  background-color: var(--ground);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  color: var(--ink);
+  background-color: var(--paper);
   height: 100%;
   width: 100%;
   position: fixed;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 @supports (-webkit-touch-callout: none) {
@@ -30,11 +41,407 @@ body {
 }
 
 main {
-  max-width: 800px;
-  margin: auto;
-  padding: 20px;
   width: 100%;
   height: 100%;
-  display: flex;
-  flex-direction: column;
+}
+
+::selection {
+  background: var(--selection);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+}
+
+/* One focus ring, in the accent, for everything that takes keyboard focus. */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- Display type --------------------------------------------------------
+   The serif is reserved for the front-door headline, lab and card titles and
+   section headings. */
+.home-title,
+.home-card-name,
+.agent-picker-title,
+.decision-pick-title,
+.agent-scenario-title,
+.decision-card-head h2,
+.decision-card-head h3,
+.code-step-head h2,
+.code-step-head .code-ask-label,
+.conversation-lesson-title,
+.agent-trace-title,
+.agent-answer-title,
+.sampling-panel-title {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  font-optical-sizing: auto;
+}
+
+/* --- Cards ---------------------------------------------------------------
+   One card: surface, hairline, 14px, 24px of padding, no shadow. */
+.decision-card,
+.conversation-lesson,
+.agent-task-card,
+.agent-loop-meter,
+.agent-trace-card,
+.agent-answer-card,
+.code-flow,
+.code-teaching,
+.assistant-message .message-inner {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: 24px;
+}
+
+/* Cards that are themselves the button. */
+.home-card,
+.decision-pick,
+.agent-scenario-card {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: 24px;
+  transition:
+    border-color var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease),
+    background-color var(--dur-2) var(--ease);
+}
+
+@media (hover: hover) {
+  .home-card:hover,
+  .decision-pick:hover,
+  .agent-scenario-card:hover {
+    border-color: var(--ink-3);
+    box-shadow: var(--shadow-card-hover);
+  }
+}
+
+.home-card:active,
+.decision-pick:active,
+.agent-scenario-card:active {
+  background: var(--paper);
+}
+
+/* --- Buttons -------------------------------------------------------------
+   Primary: solid accent, white text, pill. The one main action of a lab. */
+.decision-run-button,
+.agent-run-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 24px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease),
+    opacity var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+
+.decision-run-button:hover:not(:disabled),
+.agent-run-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.decision-run-button:active:not(:disabled),
+.agent-run-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.decision-run-button:disabled,
+.agent-run-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Secondary: surface, hairline, pill. */
+.refresh-button.is-text,
+.sampling-button,
+.workbench-back-btn,
+.agent-tools-chip,
+.agent-trace-expand-all,
+.agent-coach-dismiss,
+.agent-retry-btn,
+.agent-raw-toggle,
+.code-stop-button,
+.code-reask-btn,
+.code-table-retry,
+.code-flow-loop-btn,
+.code-fence-copy,
+.agent-run-btn.agent-run-btn-stop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease),
+    opacity var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+
+@media (hover: hover) {
+  .refresh-button.is-text:hover:not(:disabled),
+  .sampling-button:hover:not(:disabled),
+  .workbench-back-btn:hover:not(:disabled),
+  .agent-tools-chip:hover:not(:disabled),
+  .agent-trace-expand-all:hover:not(:disabled),
+  .agent-coach-dismiss:hover:not(:disabled),
+  .agent-retry-btn:hover:not(:disabled),
+  .agent-raw-toggle:hover:not(:disabled),
+  .code-stop-button:hover:not(:disabled),
+  .code-reask-btn:hover:not(:disabled),
+  .code-table-retry:hover:not(:disabled),
+  .code-flow-loop-btn:hover:not(:disabled),
+  .code-fence-copy:hover:not(:disabled),
+  .agent-run-btn.agent-run-btn-stop:hover:not(:disabled) {
+    background: var(--wash);
+    border-color: var(--ink-3);
+    color: var(--ink);
+  }
+}
+
+.refresh-button.is-text:active:not(:disabled),
+.sampling-button:active:not(:disabled),
+.workbench-back-btn:active:not(:disabled),
+.agent-tools-chip:active:not(:disabled),
+.agent-trace-expand-all:active:not(:disabled),
+.agent-coach-dismiss:active:not(:disabled),
+.agent-retry-btn:active:not(:disabled),
+.agent-raw-toggle:active:not(:disabled),
+.code-stop-button:active:not(:disabled),
+.code-reask-btn:active:not(:disabled),
+.code-table-retry:active:not(:disabled),
+.code-flow-loop-btn:active:not(:disabled),
+.code-fence-copy:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Small secondary: inline with a heading or a row of metadata. */
+.agent-raw-toggle,
+.code-reask-btn,
+.code-table-retry,
+.code-flow-loop-btn,
+.code-fence-copy,
+.agent-coach-dismiss,
+.agent-trace-expand-all,
+.agent-tools-chip,
+.agent-retry-btn {
+  min-height: 30px;
+  padding: 4px 12px;
+  font-size: var(--fs-xs);
+}
+
+/* Quiet: text only, in the accent. For disclosure toggles. */
+.cost-footer-toggle,
+.request-echo-toggle,
+.token-usage-toggle,
+.conversation-lesson-toggle,
+.agent-trace-chevron,
+.agent-tools-chevron {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.cost-footer-toggle,
+.request-echo-toggle,
+.token-usage-toggle {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--r-sm);
+  transition: color var(--dur-1) var(--ease);
+}
+
+@media (hover: hover) {
+  .cost-footer-toggle:hover,
+  .request-echo-toggle:hover,
+  .token-usage-toggle:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/* --- Chips ---------------------------------------------------------------
+   One chip: wash, pill. Starter prompts and follow-ups in every lab. */
+.prompt-chip,
+.code-followup-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  /* Half the minimum height: a full pill on one line, a soft corner (not a
+     balloon) when a long prompt wraps on a phone. */
+  border-radius: var(--r-chip);
+  background: var(--wash);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+@media (hover: hover) {
+  .prompt-chip:hover:not(:disabled),
+  .code-followup-chip:hover:not(:disabled) {
+    background: var(--surface);
+    border-color: var(--ink-3);
+  }
+}
+
+.prompt-chip:active:not(:disabled),
+.code-followup-chip:active:not(:disabled) {
+  background: var(--line);
+}
+
+.prompt-chip:disabled,
+.code-followup-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* --- Fields -------------------------------------------------------------- */
+.decision-ticket-fields input,
+.decision-ticket-fields textarea,
+.code-ask textarea,
+.agent-task-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  transition:
+    border-color var(--dur-1) var(--ease),
+    background-color var(--dur-1) var(--ease);
+}
+
+.decision-ticket-fields input:focus-visible,
+.decision-ticket-fields textarea:focus-visible,
+.code-ask textarea:focus-visible,
+.agent-task-textarea:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+  border-color: transparent;
+  background: var(--surface);
+}
+
+.decision-ticket-fields input:disabled,
+.decision-ticket-fields textarea:disabled,
+.decision-ticket-fields input[readonly],
+.decision-ticket-fields textarea[readonly],
+.code-ask textarea:disabled,
+.agent-task-textarea:disabled {
+  opacity: 0.7;
+}
+
+input[type='range'] {
+  accent-color: var(--accent-control);
+}
+
+/* --- Data wells: requests, JSON, code ------------------------------------ */
+.code-json,
+.tool-code,
+.agent-result-json,
+.agent-md-pre,
+.code-request-body {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Motion --------------------------------------------------------------
+   Everything above is 120–180ms. Under reduced motion nothing animates. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

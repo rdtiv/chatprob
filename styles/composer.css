@@ -1,86 +1,25 @@
-/* Split out of globals.css. Cross-file source order is load-bearing: keep the @import order in globals.css. */
-
-.sampling-button {
-  display: inline-flex;
-  align-items: center;
-  height: 32px;
-  border-radius: var(--r-pill);
-  padding: 0 12px;
-  font-size: var(--fs-2);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.sampling-button:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
-}
-
-.refresh-button {
-  background: none;
-  border: none;
-  padding: 8px;
-  border-radius: 50%;
-  cursor: pointer;
-  color: var(--muted);
-  transition: all 0.2s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.refresh-button:hover {
-  background-color: var(--hover-wash);
-  color: var(--blue);
-  transform: rotate(45deg);
-}
-
-.refresh-button:active {
-  transform: rotate(90deg);
-}
-
-.refresh-button:focus {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
-}
+/* Generate: the composer. A quiet strip docked under the transcript, aligned
+   to the same column. Cross-file source order is load-bearing: keep the
+   @import order in globals.css. */
 
 .message-form {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 3;
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
   width: 100%;
-  padding: 12px;
-  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  /* The bar itself is transparent: only the capsule below floats, and the
-     transcript fades out underneath it (the scroll-edge mask ramps across
-     this whole zone). pointer-events: none so the dead zones around the
-     capsule still scroll and hover the transcript. */
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  pointer-events: none;
+  padding: 12px var(--col-pad) max(16px, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line);
+  background: var(--paper);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }
 
-/* Progressive blur (Apple's variable blur): a backdrop-filter layer over the
-   whole bar zone, masked so the blur strength ramps from nothing at the top of
-   the zone to full at the panel's edge. Content softens as it dips under the
-   capsule instead of switching from sharp to hidden. Composes with the
-   scroll-edge fade on the scroller. */
-.message-form::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 70%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 70%);
+/* The follow-up strip already draws the hairline when it sits above. */
+.chat-container > .prompt-chips + .message-form {
+  border-top: 0;
 }
 
 .composer-row {
@@ -88,115 +27,105 @@
   width: 100%;
   display: flex;
   align-items: flex-end;
-  gap: 6px;
-  /* The floating capsule. .glass supplies blur, rim and speculars; the panel
-     tint keeps typed text legible over whatever scrolls beneath. */
+  gap: 8px;
   padding: 6px;
-  border-radius: var(--r-4);
-  background: var(--glass-bg-panel);
-  box-shadow:
-    inset 0 1px 0 var(--glass-specular),
-    0 8px 28px var(--shadow-2);
-  pointer-events: auto;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  transition:
+    border-color var(--dur-1) var(--ease),
+    box-shadow var(--dur-1) var(--ease);
 }
 
 .composer-row:focus-within {
-  box-shadow:
-    inset 0 1px 0 var(--glass-specular),
-    0 8px 28px var(--shadow-2),
-    0 0 0 3px rgba(var(--accent-rgb), 0.35);
-}
-
-@media (max-width: 768px) {
-  .message-form {
-    padding: 12px 16px 28px;
-    padding-bottom: max(28px, env(safe-area-inset-bottom, 0px));
-  }
+  border-color: var(--accent-text);
+  box-shadow: 0 0 0 3px var(--selection);
 }
 
 .message-input {
+  display: block;
   width: 100%;
-  padding: 12px 16px;
-  border-radius: var(--r-3);
-  border: 0;
-  background-color: transparent;
-  box-shadow: none;
-  color: var(--ink);
-  font-size: var(--fs-4);
-  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   margin: 0;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--fs-md);
+  line-height: 1.4;
   outline: none;
   resize: none;
   overflow-y: auto;
   max-height: 132px; /* keep in sync with COMPOSER_MAX_HEIGHT in ChatInterface.js */
-  line-height: 1.4;
-  font-family: inherit;
-  display: block;
 }
 
-.message-input:focus {
-  /* The ring lives on the capsule (.composer-row:focus-within). */
-  background-color: transparent;
-  box-shadow: none;
+.message-input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
 }
 
-/* Send: a 44px circle with three states. Empty composer → hollow glass ring
-   with a muted arrow (disabled). Text present → accent-filled (.is-ready).
-   Reply in flight → the same circle becomes Stop (.is-stop, type=button). */
+/* The ring lives on the capsule (.composer-row:focus-within). */
+.message-input:focus,
+.message-input:focus-visible {
+  outline: none;
+}
+
+/* Send: one circle, three states. Empty composer: a hairline ring with a
+   quiet arrow (disabled). Text present: solid accent (.is-ready). Reply in
+   flight: the same circle becomes Stop (.is-stop, type=button). */
 .send-button {
   flex-shrink: 0;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   padding: 0;
+  border: 1px solid var(--line-2);
   border-radius: 50%;
-  border: 1px solid var(--chip-rim);
-  background-color: var(--chip-bg);
-  background-image: none;
-  box-shadow: inset 0 1px 0 var(--chip-specular);
-  color: var(--muted);
+  background: transparent;
+  color: var(--ink-3);
   cursor: not-allowed;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.15s ease, color 0.15s ease, filter 0.15s ease, transform 0.1s ease;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
 }
 
 .send-button svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   display: block;
 }
 
 .send-button.is-ready,
 .send-button.is-stop {
   border-color: transparent;
-  /* background-color is the color-mix fallback: if the gradient's tokens fail to
-     compute, background-image drops out and the flat accent stays. */
-  background-color: var(--accent);
-  background-image: linear-gradient(180deg, var(--send-top), var(--send-bottom));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 1px 2px var(--shadow-2),
-    0 4px 14px rgba(var(--accent-rgb), 0.35);
+  background: var(--accent);
   color: var(--on-accent);
   cursor: pointer;
 }
 
-.send-button:hover:not(:disabled) {
-  filter: brightness(1.08);
+@media (hover: hover) {
+  .send-button.is-ready:hover:not(:disabled),
+  .send-button.is-stop:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
 }
 
 .send-button:active:not(:disabled) {
   transform: scale(0.94);
 }
 
-.send-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
+@media (pointer: coarse) {
   .send-button {
-    transition: none;
+    width: 44px;
+    height: 44px;
+  }
+
+  .message-input {
+    padding: 11px 12px;
   }
 }

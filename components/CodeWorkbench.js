@@ -724,7 +724,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                 <div className="code-ask-actions">
                   <button
                     type="submit"
-                    className="decision-run-button glass-chip"
+                    className="decision-run-button"
                     disabled={loading || !draft.trim()}
                   >
                     {askLabel(lastTurn, loading)}
@@ -732,7 +732,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                   {loading && (
                     <button
                       type="button"
-                      className="code-stop-button glass-chip"
+                      className="code-stop-button"
                       onClick={stop}
                     >
                       Stop

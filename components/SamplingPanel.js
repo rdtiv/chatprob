@@ -53,7 +53,7 @@ export default function SamplingPanel({ id, anchor, onClose }) {
       ref={panelRef}
       id={id}
       tabIndex={-1}
-      className={`sampling-panel glass glass--refract ${isSheet ? 'is-sheet' : 'is-popover'}${entered ? ' is-in' : ''}`}
+      className={`sampling-panel ${isSheet ? 'is-sheet' : 'is-popover'}${entered ? ' is-in' : ''}`}
       role="dialog"
       aria-label="Controls"
     >

@@ -69,7 +69,7 @@ export default function CodeAnswerBox({
         {status ? <span className="code-answer-meta">{status}</span> : null}
         <button
           type="button"
-          className="code-fence-copy glass-chip"
+          className="code-fence-copy"
           disabled={writing || !markdown}
           aria-label={writing ? 'Copy answer when finished' : 'Copy answer'}
           onClick={copy}

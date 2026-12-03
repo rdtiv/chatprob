@@ -1,188 +1,277 @@
-/* Split out of globals.css. Cross-file source order is load-bearing: keep the @import order in globals.css. */
+/* The app shell: a full-height column. A slim header with a hairline, then
+   one scroll container per lab that spans the window (so the scrollbar sits at
+   the window edge) with its content centred in a column. Cross-file source
+   order is load-bearing: keep the @import order in globals.css. */
 
 .app-shell {
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  background: var(--ground);
+  background: var(--paper);
   overflow: hidden;
-}
-
-/* The ambient ground is what the chrome glass refracts; without it, blur has
-   nothing to blur. Two low-alpha blobs in the accent family, 80px-blurred,
-   drifting slowly. */
-.app-shell::before,
-.app-shell::after {
-  content: '';
-  position: fixed;
-  z-index: 0;
-  pointer-events: none;
-  width: 70vmax;
-  height: 70vmax;
-  border-radius: 50%;
-  filter: blur(80px);
-  /* translateZ(0) promotes the blob to its own compositor layer so the 80px
-     blur is rasterised once and the drift stays a pure transform — this is what
-     keeps iOS scrolling smooth over the glass. will-change is released again
-     under reduced motion, where nothing animates. */
-  transform: translateZ(0);
-  will-change: transform;
-}
-
-.app-shell::before {
-  top: -22vmax;
-  left: -18vmax;
-  background: var(--ambient-1);
-  animation: ambientDrift 40s ease-in-out infinite;
-}
-
-.app-shell::after {
-  right: -20vmax;
-  bottom: -24vmax;
-  background: var(--ambient-2);
-  animation: ambientDrift 52s ease-in-out infinite reverse;
-  animation-delay: -8s;
-}
-
-@keyframes ambientDrift {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  50%  { transform: translate3d(6vw, 4vh, 0) scale(1.08); }
-  100% { transform: translate3d(0, 0, 0) scale(1); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-shell::before,
-  .app-shell::after {
-    animation: none;
-    will-change: auto;
-  }
 }
 
 .chat-container {
-  --header-h: 56px;
-  --why-h: 0px;
-  --composer-h: 72px;
-  --followup-h: 0px;
+  /* Inline padding that centres a --col wide column in the window and never
+     lets it touch the edge. Viewport units, not percentages: the header, the
+     scrollers and the boxes nested inside them all resolve to the same
+     number, so every left edge lines up whatever the scrollbar takes. */
+  --col-pad: max(var(--gutter), calc(50vw - var(--col) / 2 + var(--gutter)));
+  --col-pad-wide: max(var(--gutter), calc(50vw - var(--col-wide) / 2 + var(--gutter)));
   position: relative;
-  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
-  max-width: 800px;
-  margin: 0 auto;
-  background-color: var(--panel-bg);
-  overflow: hidden;
   display: flex;
   flex-direction: column;
+  background: var(--paper);
 }
 
-/* height is split out at (0,2,0) on purpose. It replaces an INLINE height:100%
-   (ChatInterface.js:781), and two later rules also set .chat-container's height:
-   styles/transcript.css:409-411 (100dvh, ≤768px) and styles/transcript.css:545-549
-   (@supports -webkit-touch-callout → -webkit-fill-available, iOS). The inline
-   style shadowed both; this selector reproduces that precedence exactly, so
-   iOS layout does not shift under us. The var defaults and every other
-   declaration stay at (0,1,0) so the ≤768px block can still override them. */
 .app-shell > .chat-container {
   height: 100%;
 }
 
+/* Every lab's scroll container: fills what the header leaves, scrolls on its
+   own, and reserves the scrollbar gutter so the column never shifts when a
+   lab grows past the fold. The header reserves the same gutter, so header and
+   column edges line up on every platform. */
+.home-view,
+.decision-workbench,
+.agent-panel-shell,
+.messages-container {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.decision-workbench[hidden],
+.agent-panel-shell[hidden],
+.messages-container[hidden],
+.message-form[hidden] {
+  display: none !important;
+}
+
+/* --- Header --------------------------------------------------------------- */
+
 .chat-header {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  flex: 0 0 auto;
+  position: relative;
   z-index: 3;
-  height: auto;
-  min-height: 56px;
-  padding: 0 16px;
-  border: 0; /* no rule: the blur is the edge (see .message-form) */
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
-/* Mirror of .message-form::before: the blur ramps up toward the header. The
-   header keeps its own glass; this layer only softens the approach. */
-.chat-header::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
-  height: 28px;
-  pointer-events: none;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  -webkit-mask-image: linear-gradient(to top, transparent 0, #000 100%);
-  mask-image: linear-gradient(to top, transparent 0, #000 100%);
-}
-
-/* The header's "what does this mean?" note is chrome, not transcript: it hangs
-   off the bottom of the glass header instead of pushing the transcript down.
-   Child combinator — .why-note is also used inside the transcript
-   (Message.js:396, ConversationExplainer.js:58, base rule surfaces.css:71). */
-.chat-container > .why-note {
-  position: absolute;
-  top: var(--header-h);
-  left: 0;
-  right: 0;
-  z-index: 3;
-  margin: 0;
-  padding: 8px 16px;
-  border: 0;
+  width: 100%;
+  padding-top: var(--safe-area-inset-top, 0px);
+  background: var(--paper);
   border-bottom: 1px solid var(--line);
-  box-shadow: none;
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }
 
-/* Follow-up chip strip: a bar flush above the composer, not a floating row over
-   the transcript. Child combinator — .prompt-chips is also the empty-start chip
-   rows (ChatInterface.js:852, base rule transcript.css:3). The horizontal
-   padding is new; the base rule has none, so today's follow-up chips sit flush
-   against the container's left edge. */
-.chat-container > .prompt-chips {
-  position: absolute;
-  bottom: var(--composer-h);
-  left: 0;
-  right: 0;
-  z-index: 3;
-  padding: 8px 16px;
-  border: 0;
-  border-top: 1px solid var(--line);
-  box-shadow: none;
+.header-home-bar,
+.header-nav-row {
+  min-height: 60px;
+  padding: 0 var(--gutter);
 }
 
-.header-actions {
-  /* Legend pinned left, buttons right. Mode tabs sit in front of the legend.
-     Wrap rather than clip when Controls is carrying extra chips. */
+.header-home-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.header-two-tier {
   width: 100%;
   display: flex;
+  flex-direction: column;
+}
+
+.header-nav-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  flex-wrap: wrap;
+  column-gap: 16px;
+}
+
+/* Brand: the mark and the name. A button inside a lab, plain text at home. */
+.header-brand-mark,
+.header-brand-btn {
+  display: inline-flex;
+  align-items: center;
   gap: 10px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.header-brand-btn {
+  justify-self: start;
+  margin-left: -10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease);
+}
+
+@media (hover: hover) {
+  .header-brand-btn:hover {
+    background: var(--wash);
+  }
+}
+
+.brand-mark {
+  display: block;
+  width: 22px;
+  height: 22px;
   flex-shrink: 0;
 }
 
-.legend-inline {
-  margin-right: auto;
+.brand-mark-accent {
+  fill: var(--accent-text);
+}
+
+.brand-mark-ink {
+  fill: var(--ink);
+}
+
+.brand-mark-ink.is-soft {
+  opacity: 0.45;
+}
+
+.header-home-meta {
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--ink-3);
+  text-align: right;
+}
+
+/* Lab tabs: numbered pills, the current one ink on paper. */
+.mode-tabs {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: var(--fs-1);
-  color: var(--muted);
+  gap: 4px;
+  min-width: 0;
+}
+
+.mode-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.mode-tab-n {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  transition: color var(--dur-1) var(--ease);
+}
+
+@media (hover: hover) {
+  .mode-tab:hover:not(.is-active) {
+    background: var(--wash);
+    color: var(--ink);
+  }
+
+  .mode-tab:hover:not(.is-active) .mode-tab-n {
+    color: var(--ink-2);
+  }
+}
+
+.mode-tab.is-active {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.mode-tab.is-active .mode-tab-n {
+  color: var(--on-ink-muted);
+}
+
+.mode-subtitle {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+
+/* Reset. "Reset" and "Reset?" keep one width, so the confirming click lands
+   on the same button. */
+.header-nav-row .decision-reset {
+  justify-self: end;
+  min-width: 84px;
+}
+
+.header-nav-row .decision-reset:disabled {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+
+.header-nav-row .decision-reset.is-armed,
+.header-nav-row .decision-reset.is-armed:hover {
+  color: var(--danger);
+  border-color: var(--danger-line);
+  background: var(--danger-soft);
+}
+
+/* Second row: what the colours mean (Generate) or the lab's one-line caveat.
+   It lines up with the lab column below it. */
+.header-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 6px var(--col-pad);
+  border-top: 1px solid var(--line);
+}
+
+.legend-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px 16px;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--ink-2);
 }
 
 .legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .legend-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: var(--r-1);
+  width: 12px;
+  height: 12px;
+  border-radius: var(--r-tick);
   flex-shrink: 0;
 }
 
@@ -198,60 +287,300 @@
   background: var(--legend-low);
 }
 
-.legend-honesty {
-  color: var(--warn-ink);
-  font-weight: 500;
-}
-
 .legend-item.is-unsure {
   text-decoration: underline solid var(--underline-soft);
   text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
+  text-underline-offset: 3px;
 }
 
 .legend-item.is-very-unsure {
   text-decoration: underline solid var(--underline-strong);
   text-decoration-thickness: 2px;
-  text-underline-offset: 2px;
+  text-underline-offset: 3px;
 }
 
-.session-usage {
-  margin-left: auto;
+/* The honesty line ("Likely ≠ true"): quiet accent text, never a pill. */
+.legend-honesty {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.why-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: transparent;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+@media (hover: hover) {
+  .why-button:hover {
+    background: var(--wash);
+    border-color: var(--ink-3);
+    color: var(--ink);
+  }
+}
+
+.why-button[aria-expanded='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-ink);
+}
+
+.header-mode-strip {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.header-mode-caption {
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+/* Controls: a secondary button that carries the current settings as data. */
+.sampling-button {
+  gap: 8px;
+  padding-right: 8px;
+}
+
+.control-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+  background: var(--wash);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: var(--ink);
 }
 
-/* Floating panel on a real desktop. The min-height guard keeps a landscape phone
-   (width > 768, height ~390) from losing 48px of an already short viewport. */
-@media (min-width: 769px) and (min-height: 640px) {
-  .chat-container {
-    margin: 24px auto;
-    border-radius: var(--r-4);
-    border: 1px solid var(--glass-rim);
-    box-shadow: var(--panel-shadow);
+.sampling-button:not(:has(.control-chip)) {
+  padding-right: 16px;
+}
+
+/* The legend's "what does this mean?" note: a strip under the header, aligned
+   to the column. Child combinator — .why-note is also used in the transcript. */
+.chat-container > .why-note {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 12px var(--col-pad);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
+  scrollbar-gutter: stable;
+  overflow: hidden;
+}
+
+/* --- Back-to-picker row shared by Evaluate, Analyze and Agent ------------- */
+.workbench-back-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* --- Phone ---------------------------------------------------------------
+   Row one: brand mark, the tabs (they scroll sideways), Reset. Row two: the
+   legend or the lab's caveat, then Controls at the end. That is also the
+   order of the markup, so keyboard focus follows what the eye sees. The name
+   and the long captions collapse; the caveat line stays. */
+@media (max-width: 860px) {
+  .header-home-bar {
+    min-height: 56px;
   }
 
-  /* (0,2,0) again, and for the same reason as §4.3: styles/transcript.css:545-549
-     sets .chat-container { height: -webkit-fill-available } inside
-     @supports (-webkit-touch-callout: none), it is imported after shell.css, and
-     it matches on iPadOS — where this media query also matches. At equal
-     specificity it would win and cut 48px off the bottom of the panel. */
-  .app-shell > .chat-container {
-    height: calc(100% - 48px);
+  .header-home-meta {
+    display: none;
   }
 
-  /* Safari does not always honour a rounded overflow clip on a
-     backdrop-filtered child; matching the corners on the strips themselves is
-     cheap insurance. .message-form's base rule lives in composer.css (imported
-     later) but sets no border-radius, so these survive. */
-  .chat-header {
-    border-top-left-radius: var(--r-4);
-    border-top-right-radius: var(--r-4);
+  .header-two-tier {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 0 var(--gutter);
   }
 
-  .message-form {
-    border-bottom-left-radius: var(--r-4);
-    border-bottom-right-radius: var(--r-4);
+  .header-nav-row {
+    display: contents;
+  }
+
+  .header-subbar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    gap: 12px;
+    min-height: 40px;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 6px var(--gutter);
+  }
+
+  .header-brand-btn {
+    grid-column: 1;
+    grid-row: 1;
+    margin-left: -8px;
+    padding: 8px;
+  }
+
+  .header-brand-name {
+    display: none;
+  }
+
+  .mode-tabs {
+    grid-column: 2;
+    grid-row: 1;
+    height: 56px;
+    padding: 0 16px 0 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(to right, var(--scrim-edge) calc(100% - 20px), transparent);
+    mask-image: linear-gradient(to right, var(--scrim-edge) calc(100% - 20px), transparent);
+  }
+
+  .mode-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mode-tab {
+    height: 36px;
+    padding: 0 12px;
+    gap: 6px;
+    font-size: var(--fs-xs);
+  }
+
+  .sampling-button {
+    flex: none;
+    padding: 6px 12px;
+    font-size: var(--fs-xs);
+  }
+
+  .sampling-button .control-chip {
+    display: none;
+  }
+
+  /* More than the default chip means a setting was changed: mark it. */
+  .sampling-button:has(.control-chip + .control-chip)::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-text);
+  }
+
+  .header-nav-row .decision-reset {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 68px;
+    padding: 6px 12px;
+    font-size: var(--fs-xs);
+  }
+
+  .legend-inline,
+  .header-mode-strip {
+    flex: 1 1 auto;
+  }
+
+  .legend-inline {
+    gap: 4px 12px;
+    flex-wrap: wrap;
+  }
+
+  .legend-inline .why-button {
+    margin-left: auto;
+  }
+
+  .header-mode-strip {
+    align-items: center;
+  }
+
+  .header-mode-caption {
+    display: none;
+  }
+}
+
+/* Narrow phones: the labs you are not in collapse to their number, so the
+   whole row (brand, four labs, Reset) fits down to a 320px screen. The names
+   stay in the accessibility tree. */
+@media (max-width: 480px) {
+  .header-brand-btn {
+    margin-left: -6px;
+    padding: 6px 4px 6px 6px;
+  }
+
+  .mode-tabs {
+    gap: 2px;
+    padding: 0 8px 0 2px;
+    -webkit-mask-image: linear-gradient(to right, var(--scrim-edge) calc(100% - 8px), transparent);
+    mask-image: linear-gradient(to right, var(--scrim-edge) calc(100% - 8px), transparent);
+  }
+
+  .mode-tab {
+    padding: 0 8px;
+    gap: 5px;
+  }
+
+  .mode-tab:not(.is-active) {
+    justify-content: center;
+    flex: none;
+    width: 36px;
+    padding: 0;
+  }
+
+  .mode-tab:not(.is-active) .mode-tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .sampling-button {
+    padding: 6px 9px;
+  }
+
+  .header-nav-row .decision-reset {
+    min-width: 56px;
+    padding: 6px 9px;
+  }
+
+  .legend-inline {
+    gap: 4px 10px;
+  }
+}
+
+/* The smallest phones: tighter numbers so all four labs stay in view. */
+@media (max-width: 360px) {
+  .mode-tabs {
+    gap: 1px;
+  }
+
+  .mode-tab:not(.is-active) {
+    width: 28px;
   }
 }

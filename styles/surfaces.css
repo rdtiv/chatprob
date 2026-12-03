@@ -1,120 +1,87 @@
-/* Split out of globals.css. Cross-file source order is load-bearing: keep the @import order in globals.css. */
+/* Generate: the small surfaces that sit over or beside the transcript: coach
+   marks, the "why" notes and the token popover / sheet. Cross-file source
+   order is load-bearing: keep the @import order in globals.css. */
 
+/* --- Coach mark ----------------------------------------------------------
+   Ink on paper, inverted: the one dark note on the page, so it reads as
+   guidance and not as content. */
 .coach-mark {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
   position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: 440px;
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: var(--r-card);
+  background: var(--ink);
   color: var(--on-ink);
-  border-radius: var(--r-2);
-  padding: 10px 14px;
-  font-size: var(--fs-3);
-  max-width: 420px;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
 }
 
-/* The arrow is a child that sticks out of the parent's box, so it cannot
-   inherit the parent's backdrop-filter — it takes the same TINT instead. At
-   0.90 alpha over the same backdrop the two are indistinguishable, and it
-   needs no rim: .glass--ink's border stops at the panel edge. */
 .coach-mark::before {
   content: '';
   position: absolute;
-  top: -6px;
-  left: 20px;
+  top: -5px;
+  left: 24px;
   width: 12px;
   height: 12px;
-  background: var(--glass-bg-ink);
+  background: var(--ink);
   border-radius: 2px;
   transform: rotate(45deg);
 }
 
 .coach-mark-step {
-  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: var(--fs-1);
+  font-size: var(--fs-xs);
   color: var(--on-ink-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .coach-mark-done {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid var(--on-ink-muted);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--on-ink);
   font: inherit;
-  color: var(--on-ink-accent);
-  background: none;
-  border: 1px solid currentColor;
-  border-radius: var(--r-1);
-  padding: 1px 8px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
   cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
 }
 
-.control-chip {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 1px 6px;
-  border-radius: var(--r-pill);
-  background: var(--violet-soft-2);
-  color: var(--violet);
-  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: var(--fs-1);
+@media (hover: hover) {
+  .coach-mark-done:hover {
+    background: var(--on-ink);
+    border-color: var(--on-ink);
+    color: var(--ink);
+  }
 }
 
-.why-button {
-  border: 1px solid var(--line);
-  background: none;
-  border-radius: var(--r-pill);
-  width: 16px;
-  height: 16px;
-  line-height: 1;
-  padding: 0;
-  font-size: var(--fs-1);
-  color: inherit;
-  cursor: pointer;
+.coach-mark-done:focus-visible {
+  outline-color: var(--on-ink);
 }
 
+/* An inline "why" note inside a reply. The header's version is in shell.css. */
 .why-note {
-  margin: 4px 0 0;
-  font-size: var(--fs-2);
-  line-height: 1.4;
-  color: var(--muted);
+  margin: 8px 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-2);
 }
 
-.prompt-chips-hint {
-  flex-basis: 100%;
-  font-size: var(--fs-1);
-  color: var(--muted-2);
-}
-
-/* The chip surface is restated here, at (0,2,0), because composer.css is
-   imported after glass.css and `.refresh-button { background: none;
-   border: none }` (composer.css:21-32) would beat .glass-chip at (0,1,0). */
-.refresh-button.is-text {
-  border-radius: var(--r-pill);
-  width: auto;
-  height: auto;
-  padding: 6px 10px;
-  background: var(--chip-bg);
-  border: 1px solid var(--chip-rim);
-  box-shadow: inset 0 1px 0 var(--chip-specular);
-  font: inherit;
-  font-size: var(--fs-2);
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-/* Keeps cancelling .refresh-button:hover's rotate(45deg) (composer.css:34-42) —
-   that is what these two rules were always for — but lets the chip lift. */
-.refresh-button.is-text:hover {
-  transform: translateY(-1px);
-  border-color: var(--chip-rim-hover);
-}
-
-.refresh-button.is-text:active {
-  transform: none;
-}
+/* --- Token popover / sheet ----------------------------------------------- */
 
 .sampled-outside-top {
   border-top: 1px dashed var(--warn-line);
-  background: var(--warn-bg);
+  background: var(--warn-soft);
   padding: 8px 16px 10px;
 }
 
@@ -141,31 +108,34 @@
 }
 
 .sampled-outside-top-token {
-  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: var(--fs-3);
-  color: var(--warn-ink);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  /* Ink, not the amber: this text sits on the amber bar fill. */
+  color: var(--ink);
   position: relative;
 }
 
 .sampled-outside-top-pct {
-  font-weight: 600;
-  font-size: var(--fs-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
-  color: var(--warn-ink);
+  color: var(--ink);
   position: relative;
 }
 
 .sampled-outside-top-note {
   margin: 4px 0 0;
-  font-size: var(--fs-1);
-  color: var(--warn-ink-2);
-  line-height: 1.3;
+  font-size: var(--fs-xs);
+  color: var(--warn);
+  line-height: 1.4;
 }
 
 .token-probabilities-card {
   position: fixed;
-  background: var(--glass-bg-panel);
-  border-radius: var(--r-3);
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-pop);
   z-index: 1000;
   overflow: hidden;
   display: flex;
@@ -175,13 +145,12 @@
 
 .token-probabilities-card.is-popover {
   width: calc(100% - 32px);
-  max-width: 300px;
+  max-width: 320px;
 }
 
 .token-probabilities-header {
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--line-2);
-  background-color: var(--glass-tint);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -190,38 +159,40 @@
 }
 
 .token-probabilities-title {
-  font-size: var(--fs-3);
-  color: var(--ink);
   margin: 0;
+  font-size: var(--fs-sm);
   font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
 }
 
 .token-probabilities-toggle {
   display: inline-flex;
-  border: 1px solid var(--line);
+  gap: 2px;
+  padding: 2px;
   border-radius: var(--r-pill);
-  overflow: hidden;
-  background: var(--tab-track);
+  background: var(--wash);
 }
 
 .token-probabilities-toggle-button {
   border: none;
+  border-radius: var(--r-pill);
   background: transparent;
-  padding: 3px 10px;
-  font-size: var(--fs-1);
+  padding: 4px 10px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
   color: var(--ink-2);
   cursor: pointer;
   line-height: 1.4;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
 }
 
 .token-probabilities-toggle-button.is-active {
-  background-color: var(--blue);
-  color: var(--on-accent);
-}
-
-.token-probabilities-toggle-button:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line-2);
 }
 
 .token-probabilities-list {
@@ -236,17 +207,15 @@
   display: flex;
   justify-content: space-between;
   padding: 6px 16px;
-  font-size: var(--fs-3);
+  font-size: var(--fs-sm);
   align-items: center;
   line-height: 1.2;
   position: relative;
-  min-height: 30px;
+  min-height: 34px;
 }
 
 .token-probabilities-row.is-sampled {
   background-color: var(--accent);
-  background-image: linear-gradient(180deg, var(--send-top), var(--send-bottom));
-  box-shadow: inset 0 1px 0 var(--glass-specular);
   color: var(--on-accent);
 }
 
@@ -261,11 +230,7 @@
   display: block;
   height: 100%;
   min-width: 2px;
-  background-image: linear-gradient(
-    90deg,
-    rgba(var(--accent-rgb), 0.08),
-    rgba(var(--accent-rgb), 0.22)
-  );
+  background-color: rgba(var(--accent-rgb), 0.16);
   transition: width 90ms ease-out;
 }
 
@@ -274,16 +239,16 @@
 }
 
 .token-probabilities-token {
-  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   margin-right: 16px;
-  font-size: var(--fs-3);
+  font-size: var(--fs-sm);
   color: var(--ink);
   position: relative;
 }
 
 .token-probabilities-pct {
-  font-weight: 500;
-  font-size: var(--fs-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
   position: relative;
@@ -295,34 +260,30 @@
 }
 
 .token-probabilities-row.is-tail {
-  opacity: 0.38;
+  opacity: 0.45;
 }
 
 .token-probabilities-row.is-tail .token-probabilities-bar-fill {
-  background-image: none;
-  background-color: rgba(var(--slate-rgb), 0.16);
+  background-color: rgba(var(--ink-rgb), 0.16);
 }
 
 .token-probabilities-row.is-sampled.is-tail {
   background-color: transparent;
-  background-image: none;
-  box-shadow: none;
 }
 
 .token-probabilities-row.is-sampled.is-tail .token-probabilities-token,
 .token-probabilities-row.is-sampled.is-tail .token-probabilities-pct,
 .token-probabilities-row.is-sampled.is-tail .token-probabilities-nucleus {
-  color: var(--muted-3);
+  color: var(--ink-3);
 }
 
 .token-probabilities-nucleus {
   display: inline-block;
   margin-left: 8px;
-  font-size: var(--fs-1);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--muted);
-  vertical-align: 1px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--ink-3);
 }
 
 .token-probabilities-row.is-sampled .token-probabilities-nucleus {
@@ -331,7 +292,7 @@
 }
 
 .token-probabilities-row.is-tail .token-probabilities-nucleus {
-  color: var(--muted-3);
+  color: var(--ink-3);
 }
 
 .sampled-outside-top.is-tail {
@@ -339,26 +300,26 @@
 }
 
 .sampled-outside-top-token .token-probabilities-nucleus {
-  color: var(--warn-ink-2);
+  color: var(--warn);
 }
 
 .token-probabilities-note {
   margin: 0;
-  padding: 8px 16px 10px;
-  font-size: var(--fs-1);
-  line-height: 1.3;
-  color: var(--muted);
-  border-top: 1px solid var(--line-2);
-  min-height: 2.6em;
+  padding: 10px 16px 12px;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--ink-2);
+  border-top: 1px solid var(--line);
+  min-height: 2.9em;
 }
 
 .token-probabilities-fork-note {
   margin: 0;
-  padding: 8px 16px 0;
-  font-size: var(--fs-1);
-  line-height: 1.35;
-  color: var(--accent-ink);
-  border-top: 1px solid var(--line-2);
+  padding: 10px 16px 0;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--accent-text);
+  border-top: 1px solid var(--line);
 }
 
 .token-probabilities-fork-note + .token-probabilities-note {
@@ -367,10 +328,10 @@
 
 .token-probabilities-sampled-line {
   margin: 0;
-  padding: 0 16px 10px;
-  font-size: var(--fs-1);
-  line-height: 1.3;
-  color: var(--warn-ink);
+  padding: 0 16px 12px;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--warn);
   font-variant-numeric: tabular-nums;
 }
 
@@ -382,7 +343,9 @@
      desktop; cap the column so the five rows stay a list, not a billboard. */
   max-width: 400px;
   margin-inline: auto;
-  border-radius: var(--r-3) var(--r-3) 0 0;
+  /* The sheet floats 8px above the composer rather than meeting an edge, so
+     it is a whole card: all four corners. */
+  border-radius: var(--r-card);
 }
 
 /* Grabber. A ::before on a flex container is a flex ITEM, so this is a real
@@ -450,30 +413,15 @@
 .token-probabilities-card.is-sheet .token-probabilities-toggle-button {
   min-height: 44px;
   padding: 0 14px;
-  font-size: var(--fs-2);
-}
-
-.token-probabilities-sheet-close {
-  min-width: 44px;
-  min-height: 44px;
-  border: none;
-  background: transparent;
-  color: var(--muted-3);
-  font-size: var(--fs-5);
-  line-height: 1;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-left: auto;
+  font-size: var(--fs-sm);
 }
 
 .token-probabilities-live-sliders {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0 14px;
-  padding: 4px 16px 10px;
-  border-top: 1px solid var(--line-2);
+  gap: 0 16px;
+  padding: 8px 16px 12px;
+  border-top: 1px solid var(--line);
   flex-shrink: 0;
 }
 
@@ -484,7 +432,7 @@
 }
 
 .token-probabilities-live-label {
-  font-size: var(--fs-1);
+  font-size: var(--fs-xs);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
@@ -492,7 +440,6 @@
 .token-probabilities-live-range {
   width: 100%;
   height: 28px;
-  accent-color: var(--blue);
 }
 
 .token-probabilities-card.is-sheet .token-probabilities-live-range {
@@ -527,13 +474,13 @@
 }
 
 .token-hint {
-  border-radius: 3px;
+  border-radius: var(--r-tick);
   animation: tokenHintPulse 1.2s ease-in-out infinite;
 }
 
 .token.token-fork {
-  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.55);
-  border-radius: var(--r-1);
+  box-shadow: 0 0 0 2px var(--accent-text);
+  border-radius: var(--r-tick);
 }
 
 .token.token-fork.token-hint {

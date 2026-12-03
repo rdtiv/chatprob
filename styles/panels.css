@@ -1,66 +1,190 @@
-/* Split out of globals.css. Cross-file source order is load-bearing: keep the @import order in globals.css. */
+/* Generate: what sits inside the cost card (the staircase and the request
+   echo), the Controls panel, tool cards and the knowledge-cutoff note.
+   Cross-file source order is load-bearing: keep the @import order in
+   globals.css. */
 
-.prompt-staircase { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
-.prompt-staircase-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--fs-1); color: var(--muted); }
-.prompt-staircase-key { display: inline-flex; align-items: center; gap: 5px; }
-.prompt-staircase-swatch { width: 10px; height: 10px; border-radius: var(--r-1); flex-shrink: 0; }
-.prompt-staircase-swatch.is-cached { background-color: var(--violet-3); }
-.prompt-staircase-swatch.is-replayed { background-color: var(--violet-2); box-shadow: inset 0 0 0 1px rgba(var(--violet-rgb), 0.25); }
-.prompt-staircase-swatch.is-new { background-color: var(--violet); }
+/* --- Prompt staircase: what each request carried ------------------------- */
+
+.prompt-staircase {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.prompt-staircase-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.prompt-staircase-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prompt-staircase-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--r-tick);
+  flex-shrink: 0;
+}
+
+.prompt-staircase-swatch.is-cached,
+.prompt-staircase-seg.is-cached {
+  background-color: var(--stair-cached);
+}
+
+.prompt-staircase-swatch.is-replayed,
+.prompt-staircase-seg.is-replayed {
+  background-color: var(--stair-replayed);
+  box-shadow: inset 0 0 0 1px var(--stair-edge);
+}
+
+.prompt-staircase-swatch.is-new,
+.prompt-staircase-seg.is-new {
+  background-color: var(--stair-new);
+}
+
 .prompt-staircase-rows {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: 2ch minmax(0, 1fr) auto;
-  column-gap: 8px;
-  row-gap: 3px;
+  column-gap: 10px;
+  row-gap: 4px;
 }
+
+/* Turn numbers and token counts are data: mono. */
 .prompt-staircase-row {
   display: grid;
   grid-template-columns: subgrid;
   grid-column: 1 / -1;
   align-items: center;
-  font-size: var(--fs-1);
-  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-2);
 }
-.prompt-staircase-turn { font-variant-numeric: tabular-nums; text-align: right; }
-.prompt-staircase-bar { display: flex; height: 12px; border-radius: var(--r-1); overflow: hidden; min-width: 2px; }
-.prompt-staircase-seg { display: block; height: 100%; min-width: 2px; flex-shrink: 0; }
-.prompt-staircase-seg.is-cached { background-color: var(--violet-3); }
-.prompt-staircase-seg.is-replayed { background-color: var(--violet-2); box-shadow: inset 0 0 0 1px rgba(var(--violet-rgb), 0.25); }
-.prompt-staircase-seg.is-new { background-color: var(--violet); }
-.prompt-staircase-label { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.prompt-staircase-note { margin: 0; font-size: var(--fs-1); line-height: 1.35; color: var(--muted); }
-.request-echo { margin-top: 8px; }
-.request-echo-toggle { min-height: 44px; padding: 0 8px; border: none; background: transparent; color: var(--accent-text); font-size: var(--fs-1); cursor: pointer; display: inline-flex; align-items: center; }
-.request-echo-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: var(--r-2); }
-.request-echo-panel { margin-top: 6px; border: 1px solid var(--line); border-radius: var(--r-2); overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.request-echo-message { margin: 0; padding: 6px 8px; font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-1); line-height: 1.4; white-space: pre; }
-.request-echo-message.is-replayed { background-color: var(--violet-2); }
-/* Must sit clearly darker than the replayed var(--violet-2) while keeping dark text readable —
-   the solid staircase var(--violet) is too dark to type on. */
-.request-echo-message.is-new { background-color: rgba(var(--violet-rgb), 0.3); }
-.request-echo-note { margin: 6px 0 0; font-size: var(--fs-1); line-height: 1.35; color: var(--muted); }
-.request-echo-tools { border-top: 1px dashed var(--line); }
-.request-echo-tools-label { margin: 0; padding: 6px 8px 0; font-size: var(--fs-1); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+
+.prompt-staircase-turn {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink-3);
+}
+
+.prompt-staircase-bar {
+  display: flex;
+  height: 12px;
+  border-radius: var(--r-tick);
+  overflow: hidden;
+  min-width: 2px;
+}
+
+.prompt-staircase-seg {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  flex-shrink: 0;
+}
+
+.prompt-staircase-label {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.prompt-staircase-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+/* --- Request echo: the literal request ----------------------------------- */
+
+.request-echo {
+  margin-top: 8px;
+}
+
+.request-echo-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+}
+
+.request-echo-panel {
+  margin-top: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.request-echo-message {
+  margin: 0;
+  padding: 8px 12px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: var(--ink);
+  white-space: pre;
+}
+
+.request-echo-message.is-replayed {
+  background-color: var(--echo-replayed);
+}
+
+/* Must sit clearly apart from the replayed rows while keeping the text
+   readable — the solid staircase colour is too dark to type on. */
+.request-echo-message.is-new {
+  background-color: var(--echo-new);
+}
+
+.request-echo-note {
+  margin: 8px 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.request-echo-tools {
+  border-top: 1px dashed var(--line-2);
+}
+
+.request-echo-tools-label {
+  margin: 0;
+  padding: 8px 12px 0;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+/* --- Controls panel ------------------------------------------------------ */
 
 .sampling-panel {
   position: fixed;
-  background: var(--glass-bg-panel);
-  border-radius: var(--r-3);
   z-index: 1000;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
+  padding-bottom: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
   opacity: 0;
-  padding-bottom: 6px;
 }
 
 .sampling-panel.is-popover {
   width: calc(100% - 32px);
-  max-width: 320px;
-  max-height: min(70vh, 520px);
+  max-width: 340px;
+  max-height: min(70vh, 560px);
   overflow-y: auto;
 }
 
@@ -69,13 +193,12 @@
   right: 8px;
   width: auto;
   max-width: none;
-  border-radius: var(--r-3) var(--r-3) 0 0;
+  border-radius: var(--r-card) var(--r-card) 0 0;
   overflow-y: auto;
 }
 
 /* Grabber — same flex-item trick as the token sheet (surfaces.css). This panel
-   scrolls as a whole, so the grabber scrolls with the header, exactly as the
-   header does today. */
+   scrolls as a whole, so the grabber scrolls with the header. */
 .sampling-panel.is-sheet::before {
   content: '';
   flex: 0 0 auto;
@@ -97,58 +220,68 @@
 }
 
 .sampling-panel-header {
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--line-2);
-  background-color: var(--glass-tint);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
 }
 
 .sampling-panel-title {
-  font-size: var(--fs-3);
-  color: var(--ink);
   margin: 0;
-  font-weight: 600;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-snug);
 }
 
-.sampling-panel-close {
+.sampling-panel-close,
+.token-probabilities-sheet-close {
   min-width: 44px;
   min-height: 44px;
+  margin: -8px -12px -8px auto;
   border: none;
+  border-radius: var(--r-pill);
   background: transparent;
-  color: var(--muted-3);
-  font-size: var(--fs-5);
+  color: var(--ink-3);
+  font-size: var(--fs-lg);
   line-height: 1;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-left: auto;
+  transition: color var(--dur-1) var(--ease);
+}
+
+@media (hover: hover) {
+  .sampling-panel-close:hover,
+  .token-probabilities-sheet-close:hover {
+    color: var(--ink);
+  }
 }
 
 .sampling-row {
-  padding: 8px 16px 2px;
+  padding: 12px 16px 4px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .sampling-row-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
 }
 
 .sampling-row-label {
-  font-size: var(--fs-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
   color: var(--ink);
-  font-weight: 600;
 }
 
 .sampling-row-value {
-  font-size: var(--fs-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
@@ -156,22 +289,22 @@
 .sampling-range {
   width: 100%;
   height: 32px;
-  accent-color: var(--blue);
 }
 
 .sampling-range:disabled {
   opacity: 0.4;
 }
 
+/* A row that is switched off steps back to the quietest ink that still
+   passes; its note stays readable because it says why. */
 .sampling-row.is-disabled .sampling-row-label,
-.sampling-row.is-disabled .sampling-row-value,
-.sampling-row.is-disabled .sampling-row-note {
-  opacity: 0.6;
+.sampling-row.is-disabled .sampling-row-value {
+  color: var(--ink-3);
 }
 
 /* Native checkbox, CSS pill. accent-color is gone the moment appearance is
    none — the checked state is the track colour instead. Sliders keep
-   accent-color (panels.css:120-128): native, cheap, and correct. */
+   accent-color (base.css): native, cheap, and correct. */
 .sampling-switch {
   position: relative;
   flex-shrink: 0;
@@ -183,12 +316,13 @@
   border: 1px solid var(--switch-rim);
   border-radius: var(--r-pill);
   background: var(--switch-track);
-  box-shadow: inset 0 1px 2px var(--well-inset);
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
 }
 
-/* Thumb. box-sizing is border-box globally (base.css:3-8), so the padding box
+/* Thumb. box-sizing is border-box globally (base.css), so the padding box
    is 32x18 and a 16px thumb at top/left 1px is centred with 1px to spare;
    translateX(14px) parks it 1px from the right edge. */
 .sampling-switch::before {
@@ -200,8 +334,7 @@
   height: 16px;
   border-radius: 50%;
   background: var(--switch-thumb);
-  box-shadow: 0 1px 2px var(--shadow-2), inset 0 1px 0 var(--glass-specular);
-  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform var(--dur-1) var(--ease);
 }
 
 .sampling-switch:checked {
@@ -211,11 +344,6 @@
 
 .sampling-switch:checked::before {
   transform: translateX(14px);
-}
-
-.sampling-switch:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 
 .sampling-switch:disabled {
@@ -241,25 +369,29 @@
 
 .sampling-row-note {
   margin: 0;
-  font-size: var(--fs-1);
-  line-height: 1.35;
-  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--ink-3);
 }
 
 .sampling-section {
-  border-top: 1px solid var(--line-2);
-  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
   padding-top: 4px;
+}
+
+/* The first section sits directly under the header's own hairline. */
+.sampling-panel-header + .sampling-section {
+  margin-top: 0;
+  border-top: 0;
 }
 
 .sampling-section-title {
   margin: 0;
-  padding: 4px 16px 0;
-  font-size: var(--fs-1);
-  font-weight: 600;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  padding: 12px 16px 0;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--ink-3);
 }
 
 /* Must stay after the .sampling-panel base rules: equal specificity, source
@@ -274,56 +406,157 @@
     opacity: 1;
     transform: none;
   }
-
-  .sampling-switch,
-  .sampling-switch::before {
-    transition: none;
-  }
 }
 
-/* Tool-call cards, the tool description panel, and the knowledge-cutoff note.
-   No transitions/animations/transforms here, so the existing
-   prefers-reduced-motion guards above remain sufficient. */
+/* --- Tool-call cards, the tool description and the cutoff note ------------ */
 
-.tool-round { margin: 6px 0 8px; display: flex; flex-direction: column; gap: 6px; }
+.tool-round {
+  margin: 8px 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 
-.tool-card { border: 1px solid var(--line); border-radius: var(--r-2); padding: 6px 8px; background-color: var(--surface); }
+/* One request and its result travel as a pair. */
+.tool-round > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 
-.tool-card.is-call { border-color: var(--violet-2); background-color: var(--violet-soft); } /* reuses RequestEcho's palette (var(--violet-2) / var(--violet)): violet = outbound request payload */
+.tool-card {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background-color: var(--paper);
+}
 
-.tool-card.is-result { border-color: var(--line); background-color: var(--ground); }
+/* The call is the outbound request; the result is what the app sent back. */
+.tool-card.is-call {
+  border-color: var(--line-2);
+}
 
-.tool-card.is-error { border-color: var(--danger-line); background-color: var(--danger-bg); }
+.tool-card.is-error {
+  border-color: var(--danger-line);
+  background-color: var(--danger-soft);
+}
 
-.tool-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-bottom: 4px; }
+.tool-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-bottom: 8px;
+}
 
-.tool-card-badge { font-size: var(--fs-1); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.tool-card-badge {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--ink-2);
+}
 
-.tool-card-name { font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-1); color: var(--violet); font-weight: 600; }
+.tool-card-name {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--accent-text);
+}
 
-.tool-card-status { margin-left: auto; font-size: var(--fs-1); color: var(--muted); font-variant-numeric: tabular-nums; }
+.tool-card-status {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
 
-.tool-card.is-error .tool-card-status { color: var(--danger-ink); }
+.tool-card.is-error .tool-card-status {
+  color: var(--danger);
+}
 
-.tool-code { margin: 0; padding: 6px 8px; border-radius: var(--r-2); background-color: var(--ink-wash); font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-1); line-height: 1.4; white-space: pre-wrap; word-break: break-word; overflow-x: auto; -webkit-overflow-scrolling: touch; } /* pre-wrap, not pre: a tool result must never widen the bubble on a phone */
+/* pre-wrap, not pre: a tool result must never widen the bubble on a phone. */
+.tool-code {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  background-color: var(--wash);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 
 .tool-card-samples,
-.tool-card-note { margin: 4px 0 0; font-size: var(--fs-1); line-height: 1.35; color: var(--muted); }
+.tool-card-note {
+  margin: 8px 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
 
-.cutoff-note { margin: 6px 0 0; padding-left: 8px; border-left: 2px solid var(--line-3); font-size: var(--fs-1); line-height: 1.4; color: var(--muted); }
+.cutoff-note {
+  margin: 12px 0 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--line-2);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
 
-.cutoff-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border: 1px solid var(--line); border-radius: var(--r-pill); font-size: var(--fs-1); line-height: 1.4; color: var(--muted); background-color: var(--ground); white-space: nowrap; }
+.cutoff-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
 
-.cutoff-pill-why { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+.cutoff-pill-why {
+  font: inherit;
+  color: var(--accent-text);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
 
-.tool-description { margin: 0 16px 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-2); background-color: var(--ground); font-size: var(--fs-1); line-height: 1.4; color: var(--muted); } /* 16px side margin matches .sampling-section-title padding */
+/* 16px side margin matches .sampling-row padding. */
+.tool-description {
+  margin: 4px 16px 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background-color: var(--paper);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
 
-.tool-description p { margin: 0 0 4px; }
+.tool-description p {
+  margin: 0 0 4px;
+}
 
-.tool-description p:last-child { margin-bottom: 0; }
+.tool-description p:last-child {
+  margin-bottom: 0;
+}
 
-.tool-description-name { font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: var(--violet); }
+.tool-description-name {
+  font-family: var(--font-mono);
+  color: var(--accent-text);
+}
 
-.tool-description-param { font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); margin-top: 6px; }
+.tool-description-param {
+  font-family: var(--font-mono);
+  color: var(--ink);
+  margin-top: 6px;
+}
 
-.tool-description-param span { color: var(--muted-2); font-weight: 400; }
+.tool-description-param span {
+  color: var(--ink-3);
+}

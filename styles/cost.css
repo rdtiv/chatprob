@@ -1,32 +1,31 @@
-/* Split out of globals.css. Cross-file source order is load-bearing: keep the @import order in globals.css. */
+/* Generate: the cost card under the transcript and the lesson text inside it.
+   The card surface lives in base.css. Cross-file source order is load-bearing:
+   keep the @import order in globals.css. */
 
 .conversation-lesson {
   flex-shrink: 0;
-  margin: 12px 0 0;
-  padding: 14px 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-2);
-  font-size: var(--fs-2);
-  color: var(--muted);
+  margin: 8px 0 0;
+  padding: 20px 24px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
 }
 
 .conversation-lesson-title {
-  margin: 0 0 8px;
-  font-size: var(--fs-3);
-  font-weight: 600;
-  color: var(--ink);
+  margin: 0 0 12px;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-snug);
 }
 
 .conversation-lesson-summary {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
+  gap: 16px;
   width: 100%;
   margin: 0;
   padding: 0;
   border: 0;
+  border-radius: var(--r-sm);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -43,27 +42,23 @@
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 4px;
-  margin-top: 1px;
-  color: var(--accent-text);
-  font-size: var(--fs-1);
-  font-weight: 600;
+  gap: 6px;
+  margin-top: 6px;
   line-height: 1;
-  white-space: nowrap;
 }
 
 .conversation-lesson-chevron {
   display: inline-block;
   width: 0;
   height: 0;
-  border-left: 3.5px solid transparent;
-  border-right: 3.5px solid transparent;
-  border-top: 4px solid currentColor;
-  transform: translateY(0.5px);
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  transition: transform var(--dur-2) var(--ease);
 }
 
 .conversation-lesson.is-open .conversation-lesson-chevron {
-  transform: rotate(180deg) translateY(-0.5px);
+  transform: rotate(180deg);
 }
 
 .conversation-lesson:not(.is-open) .conversation-lesson-body {
@@ -71,97 +66,140 @@
 }
 
 .conversation-lesson.is-open .conversation-lesson-body {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
   max-height: 40vh;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-}
-
-.conversation-lesson-summary:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
-  border-radius: var(--r-2);
 }
 
 .conversation-lesson-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px 10px;
+  gap: 4px 12px;
+  line-height: 1.6;
 }
 
 .conversation-lesson-label {
-  min-width: 7.5rem;
-  color: var(--muted);
+  min-width: 9.5rem;
+  color: var(--ink-2);
 }
 
+/* Token counts are data: mono. */
 .conversation-lesson-values {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: var(--ink-strong);
+  color: var(--ink);
 }
 
 .conversation-lesson-note {
   margin: 4px 0 0;
-  color: var(--muted);
-  line-height: 1.35;
+  color: var(--ink-2);
+  line-height: 1.5;
 }
 
 .conversation-explainer {
-  margin: 6px 0 0;
-  font-size: var(--fs-2);
-  line-height: 1.45;
-  color: var(--ink);
+  margin: 12px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--ink-2);
 }
 
+/* The opening line on an empty Generate lab: the lab's lead paragraph. */
 .empty-start .conversation-explainer {
-  margin: 0 0 12px;
-  max-width: 36rem;
+  margin: 0 0 24px;
+  max-width: 60ch;
+  font-size: var(--fs-lg);
+  line-height: 1.5;
   color: var(--ink);
+  text-wrap: pretty;
 }
 
 .rate-card {
-  margin: 6px 0 0;
-  font-size: var(--fs-1);
-  line-height: 1.4;
-  color: var(--muted);
+  margin: 8px 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
 .cost-footer {
-  margin: 6px 0 0;
+  margin: 12px 0 0;
 }
 
 .cost-footer-line {
   margin: 0;
-  font-size: var(--fs-2);
-  line-height: 1.45;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
+.cost-footer-line .why-button {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
 .cost-footer-toggle {
   margin: 4px 0 0;
-  padding: 0;
-  border: none;
-  background: none;
-  font-size: var(--fs-1);
-  color: var(--accent-text);
-  cursor: pointer;
+  padding: 2px 0;
 }
 
 .cost-footer-breakdown {
   margin: 4px 0 0;
-  font-size: var(--fs-1);
-  line-height: 1.4;
-  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 
-
-
 .hover-hint {
-  margin-top: 6px;
-  font-size: var(--fs-1);
+  margin-top: 8px;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
   color: var(--accent-text);
-  line-height: 1.3;
+}
+
+@media (max-width: 860px) {
+  .conversation-lesson {
+    padding: 16px;
+  }
+
+  /* Narrow: the toggle rides the title line and each figure sits under its
+     label, so a long token sum never wraps mid-number. */
+  .conversation-lesson-summary {
+    position: relative;
+  }
+
+  .conversation-lesson-toggle {
+    position: absolute;
+    top: 0;
+    right: 0;
+  }
+
+  .conversation-lesson-title {
+    padding-right: 80px;
+  }
+
+  .conversation-lesson-row {
+    display: block;
+  }
+
+  .conversation-lesson-row + .conversation-lesson-row {
+    margin-top: 8px;
+  }
+
+  .conversation-lesson-label,
+  .conversation-lesson-values {
+    display: block;
+    min-width: 0;
+  }
+
+  .empty-start .conversation-explainer {
+    font-size: var(--fs-md);
+    line-height: 1.55;
+  }
 }
