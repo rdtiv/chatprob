@@ -1092,7 +1092,8 @@
 
 .agent-md-code {
   font-family: var(--font-mono);
-  font-size: 0.88em;
+  /* Never under the floor, even inside 13px table cells and headings. */
+  font-size: max(var(--fs-xs), 0.88em);
   padding: 1px 5px;
   border-radius: var(--r-tick);
   background: var(--wash);

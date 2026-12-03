@@ -110,7 +110,8 @@
 .sampled-outside-top-token {
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
-  color: var(--warn);
+  /* Ink, not the amber: this text sits on the amber bar fill. */
+  color: var(--ink);
   position: relative;
 }
 
@@ -118,7 +119,7 @@
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
-  color: var(--warn);
+  color: var(--ink);
   position: relative;
 }
 

@@ -70,9 +70,7 @@ body {
 
   /* Neutral tints built from ink, for bars, tracks and hover washes. */
   --ink-rgb: 31, 30, 27;
-  --ink-wash: rgba(31, 30, 27, 0.045);
   --ink-tint: rgba(31, 30, 27, 0.09);
-  --ink-tint-2: rgba(31, 30, 27, 0.16);
   --underline-soft: rgba(31, 30, 27, 0.45);
   --underline-strong: rgba(31, 30, 27, 0.72);
 
@@ -109,7 +107,6 @@ body {
   --legend-high: rgba(34, 197, 94, 0.5);
   --legend-mid: rgba(234, 179, 8, 0.5);
   --legend-low: rgba(139, 0, 0, 0.42);
-  --token-hover-bg: rgba(255, 255, 255, 0.35);
 
   /* Code. Warm, low saturation, readable on --surface. */
   --ts-keyword: #8A3F22;
@@ -134,7 +131,6 @@ body {
   --scrollbar: #D6D1C2;
 
   --safe-area-inset-top: env(safe-area-inset-top);
-  --safe-area-inset-bottom: env(safe-area-inset-bottom);
 }
 
 @media (max-width: 860px) {
@@ -164,9 +160,7 @@ body {
     --focus: #E08A63;
 
     --ink-rgb: 236, 233, 224;
-    --ink-wash: rgba(236, 233, 224, 0.05);
     --ink-tint: rgba(236, 233, 224, 0.10);
-    --ink-tint-2: rgba(236, 233, 224, 0.18);
     --underline-soft: rgba(236, 233, 224, 0.45);
     --underline-strong: rgba(236, 233, 224, 0.75);
 
@@ -196,7 +190,6 @@ body {
     --heat-gain: 0.5;
     --heat-lift: 0.15;
     --legend-low: rgba(248, 113, 113, 0.45);
-    --token-hover-bg: rgba(255, 255, 255, 0.12);
 
     --ts-keyword: #E3A286;
     --ts-string: #BFC98A;

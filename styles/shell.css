@@ -404,9 +404,11 @@
   flex-wrap: wrap;
 }
 
-/* --- Phone: one row ------------------------------------------------------
-   Brand mark, the tabs (they scroll sideways), then Controls and Reset. The
-   name and the long captions collapse; the caveat line stays. */
+/* --- Phone ---------------------------------------------------------------
+   Row one: brand mark, the tabs (they scroll sideways), Reset. Row two: the
+   legend or the lab's caveat, then Controls at the end. That is also the
+   order of the markup, so keyboard focus follows what the eye sees. The name
+   and the long captions collapse; the caveat line stays. */
 @media (max-width: 860px) {
   .header-home-bar {
     min-height: 56px;
@@ -418,14 +420,22 @@
 
   .header-two-tier {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     padding: 0 var(--gutter);
   }
 
-  .header-nav-row,
-  .header-subbar {
+  .header-nav-row {
     display: contents;
+  }
+
+  .header-subbar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    gap: 12px;
+    min-height: 40px;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 6px var(--gutter);
   }
 
   .header-brand-btn {
@@ -464,9 +474,7 @@
   }
 
   .sampling-button {
-    grid-column: 3;
-    grid-row: 1;
-    margin-right: 8px;
+    flex: none;
     padding: 6px 12px;
     font-size: var(--fs-xs);
   }
@@ -485,7 +493,7 @@
   }
 
   .header-nav-row .decision-reset {
-    grid-column: 4;
+    grid-column: 3;
     grid-row: 1;
     min-width: 68px;
     padding: 6px 12px;
@@ -494,12 +502,7 @@
 
   .legend-inline,
   .header-mode-strip {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    min-height: 40px;
-    margin: 0 calc(-1 * var(--gutter));
-    padding: 6px var(--gutter);
-    border-top: 1px solid var(--line);
+    flex: 1 1 auto;
   }
 
   .legend-inline {
@@ -521,8 +524,8 @@
 }
 
 /* Narrow phones: the labs you are not in collapse to their number, so the
-   whole row (brand, four labs, Controls, Reset) fits a 390px screen. The
-   names stay in the accessibility tree; below 390px the row scrolls. */
+   whole row (brand, four labs, Reset) fits down to a 320px screen. The names
+   stay in the accessibility tree. */
 @media (max-width: 480px) {
   .header-brand-btn {
     margin-left: -6px;
@@ -530,7 +533,7 @@
   }
 
   .mode-tabs {
-    gap: 1px;
+    gap: 2px;
     padding: 0 8px 0 2px;
     -webkit-mask-image: linear-gradient(to right, var(--scrim-edge) calc(100% - 8px), transparent);
     mask-image: linear-gradient(to right, var(--scrim-edge) calc(100% - 8px), transparent);
@@ -543,7 +546,8 @@
 
   .mode-tab:not(.is-active) {
     justify-content: center;
-    width: 26px;
+    flex: none;
+    width: 36px;
     padding: 0;
   }
 
@@ -557,7 +561,6 @@
   }
 
   .sampling-button {
-    margin-right: 4px;
     padding: 6px 9px;
   }
 
@@ -568,5 +571,16 @@
 
   .legend-inline {
     gap: 4px 10px;
+  }
+}
+
+/* The smallest phones: tighter numbers so all four labs stay in view. */
+@media (max-width: 360px) {
+  .mode-tabs {
+    gap: 1px;
+  }
+
+  .mode-tab:not(.is-active) {
+    width: 28px;
   }
 }

@@ -224,7 +224,9 @@ export default function ChatInterface() {
   // Streaming flushes fire many times a second; only autoscroll while the user
   // is already at (or near) the bottom, and only "smooth" right after a send.
   useEffect(() => {
-    if (atBottomRef.current) scrollToBottom(nextScrollBehaviorRef.current);
+    // Nothing to follow in an empty transcript: scrolling there would push the
+    // opening explainer off the top of short screens.
+    if (messages.length > 0 && atBottomRef.current) scrollToBottom(nextScrollBehaviorRef.current);
     nextScrollBehaviorRef.current = 'auto';
   }, [messages]);
 
