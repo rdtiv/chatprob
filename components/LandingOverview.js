@@ -5,17 +5,13 @@ import {
   LAB_STRIP_LABELS,
   MODE_CARDS,
   homeEyebrow,
+  homeGridClass,
   homeSections,
   labCardName,
   labStep,
 } from '../lib/coachCopy';
 import Catch from './lab/Catch';
-
-// A plain left click switches labs in place; anything else (new tab, middle
-// click, a keyboard modifier) is left to the link's real address.
-function isPlainClick(event) {
-  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-}
+import { isPlainClick } from '../lib/plainClick';
 
 function LabCard({ lab, index, headingLevel, onSelectMode }) {
   const Heading = headingLevel;
@@ -87,7 +83,7 @@ export default function LandingOverview({ onSelectMode }) {
               <p className="home-group-caption">{section.caption}</p>
             </div>
           )}
-          <div className={`home-grid is-${Math.min(section.items.length, 3)}-up${section.items.length === 4 ? ' is-quad' : ''}`}>
+          <div className={`home-grid ${homeGridClass(section.items.length)}`}>
             {section.items.map(({ lab, index }) => (
               <LabCard
                 key={lab.id}

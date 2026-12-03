@@ -58,6 +58,7 @@
 }
 
 .code-step-head h2,
+.code-step-head h3,
 .code-step-head .code-ask-label {
   margin: 0;
   font-size: var(--fs-lg);

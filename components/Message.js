@@ -1,14 +1,16 @@
 import { useState, useRef, useEffect, useMemo, useId, memo, Fragment } from 'react';
 import TokenProbabilities from './TokenProbabilities';
 import CoachMark from './CoachMark';
+import ToolRound from './ToolCards';
 import { tokenizeForDisplay, isPartialChunk } from '../lib/tokenizer';
 import { sampledLogprob, findForkIndex, completionStats, formatPerplexity, confidenceColor, confidenceParts, confidenceBand } from '../lib/completionStats';
 import { rateFor, turnCost, formatUsd } from '../lib/openaiRates';
 import { formatTokenSummary, formatUserTokenLine, offeredTools, predictUserTokenLine } from '../lib/usage';
 import { knowledgeCutoff } from '../lib/modelFacts';
 import { mentionsWeather } from '../lib/cutoffRelevance';
+import { toolRoundOf } from '../lib/persistence';
 import { COACH_TEXT_TABS } from '../lib/coachCopy';
-import { formatDurationMs, formatReplyTiming } from '../lib/replyTiming';
+import { formatReplyTiming } from '../lib/replyTiming';
 
 const EMPTY_TOP_LOGPROBS = {};
 
@@ -16,17 +18,6 @@ function sampledPercentage(tokenData) {
   const logprob = sampledLogprob(tokenData);
   if (logprob == null) return null;
   return Math.exp(logprob) * 100;
-}
-
-// The model emits arguments as a string, token by token. It can be malformed —
-// pretty-print when it parses, show the raw bytes when it does not, and never throw.
-function formatToolArguments(raw) {
-  if (typeof raw !== 'string' || raw === '') return '';
-  try {
-    return JSON.stringify(JSON.parse(raw), null, 2);
-  } catch {
-    return raw;
-  }
 }
 
 function pickHintTokenIndex(tokenProbabilities) {
@@ -62,7 +53,7 @@ const tokenHeatStyle = (tokenData) => {
   return { '--conf-rgb': parts.rgb, '--conf-rgb-dark': parts.rgbDark, '--conf-a': parts.alpha, '--conf-on': 1 };
 };
 
-function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance, sessionBilled, replayedIn, addedIn, tabsLocked = false, tokenizer, forgotten = false, showCutoffDetail = false, cutoffPrompt = null, promptIn = null, toolsOffered = false, replayedPromptIn = null, lastReplyTokens = null, previousToolsOffered = false, awaitingReply = false }) {
+function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance, sessionBilled, replayedIn, addedIn, tabsLocked = false, tokenizer, forgotten = false, showCutoffDetail = false, cutoffPrompt = null, promptIn = null, toolsOffered = false, replayedPromptIn = null, lastReplyTokens = null, previousToolsOffered = false, awaitingReply = false, bare = false }) {
   const { role, completions, activeIndex = 0, content } = message;
   const isStreaming = !!message.isStreaming;
   const [hoveredToken, setHoveredToken] = useState(null);
@@ -222,16 +213,16 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
     : `Identical until here. All ${comparedCount} replies produced exactly the same tokens up to this point, then chose differently.`;
   const forkNoteCopy = [baseForkCopy, statsLine && `This reply: ${statsLine}.`].filter(Boolean).join(' ');
 
-  const cutoff = (role === 'assistant' && !message.toolCall && !message.error && message.usage?.model)
+  // A saved reply that came from a tool round trip (Generate made these before
+  // Tools was its own lab) still shows its two cards.
+  const toolRound = toolRoundOf(message);
+  const cutoff = (!bare && role === 'assistant' && !toolRound.used && !message.error && message.usage?.model)
     ? knowledgeCutoff(message.usage.model)
     : null;
   const showCutoffPill = !!cutoff && !isStreaming;
   const showCutoffNote = showCutoffDetail && showCutoffPill;
   const cutoffNoteVisible = cutoffOverride ?? showCutoffNote;
-  const toolCall = message.toolCall || null;
-  const toolResult = message.toolResult || null;
-  const calls = Array.isArray(message.toolCalls) && message.toolCalls.length ? message.toolCalls : (toolCall ? [toolCall] : []);
-  const results = Array.isArray(message.toolResults) && message.toolResults.length ? message.toolResults : (toolResult ? [toolResult] : []);
+  const { calls, results } = toolRound;
   const rounds = Array.isArray(message.usage?.rounds) ? message.usage.rounds : null;
   const spend = message.usage?.prompt_tokens != null
     ? turnCost(message.usage, rateFor(message.usage.model))
@@ -346,7 +337,7 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
       // the newest reply is where the page is growing. The first question
       // sits under the example title, which is that turn's anchor instead.
       data-follow-anchor={role === 'user' && messageIndex > 0 ? '' : undefined}
-      data-follow-edge={role === 'assistant' ? '' : undefined}
+      data-follow-edge={role === 'assistant' && !bare ? '' : undefined}
     >
       <div className="message-inner">
         <div className="message-front">
@@ -436,59 +427,7 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
               <p className="why-note">{COACH_TEXT_TABS}</p>
             )}
           </div>
-          {calls.length > 0 && (
-            <div className="tool-round">
-              {calls.map((call, i) => {
-                const result = results[i];
-                return (
-                  <div key={call.id ?? i}>
-                    <div className="tool-card is-call">
-                      <div className="tool-card-head">
-                        <span className="tool-card-badge">the model asked for a tool</span>
-                        <span className="tool-card-name">{call.name}</span>
-                      </div>
-                      <pre className="tool-code">{formatToolArguments(call.arguments)}</pre>
-                      {i === 0 && call.samples?.total > 1 && (
-                        <p className="tool-card-samples">
-                          {calls.length > 1
-                            ? (call.samples.agreed === call.samples.total
-                              ? `All ${call.samples.total} samples asked for these same calls.`
-                              : `${call.samples.agreed} of ${call.samples.total} samples asked for these calls.`)
-                            : (call.samples.agreed === call.samples.total
-                              ? `All ${call.samples.total} samples asked for this same call.`
-                              : `${call.samples.agreed} of ${call.samples.total} samples asked for this call.`)}
-                        </p>
-                      )}
-                      {i === 0 && (
-                        <p className="tool-card-note">
-                          It did not run anything. It wrote this request &mdash; a function name and a JSON argument &mdash; one token at a time, the same way it writes words. Our server read it and made the HTTP call. The API returns no probabilities for these tokens, so there is nothing to shade here.
-                        </p>
-                      )}
-                    </div>
-                    {result && (
-                      <div className={`tool-card is-result${result.ok ? '' : ' is-error'}`}>
-                        <div className="tool-card-head">
-                          <span className="tool-card-badge">our server called the weather API</span>
-                          <span className="tool-card-status">
-                            {result.ok ? (result.status ?? 'ok') : 'failed'}
-                            {formatDurationMs(result.durationMs) ? ` · ${formatDurationMs(result.durationMs)}` : ''}
-                          </span>
-                        </div>
-                        <pre className="tool-code">{result.content}</pre>
-                        {i === 0 && (
-                          <p className="tool-card-note">
-                            {result.ok
-                              ? 'Unedited, exactly as it came back. This text goes to the model as a new message — it is everything the model knows about the weather right now.'
-                              : 'The call failed. We hand the model the error, unedited, and let it answer from that.'}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          {!bare && <ToolRound calls={calls} results={results} />}
           {renderContent()}
           {cutoffNoteVisible && (
             <p className="cutoff-note">
@@ -502,7 +441,7 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
               {content ? 'This partial reply is not part of the conversation.' : 'No reply arrived.'}
             </div>
           )}
-          {(message.timing || message.usage || role === 'user') && (
+          {!bare && (message.timing || message.usage || role === 'user') && (
             <div className="message-meta">
               {message.timing && (
                 <span
