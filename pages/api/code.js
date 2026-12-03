@@ -24,7 +24,7 @@ export default async function handler(req, res) {
   const requestedModel = process.env.OPENAI_MODEL || 'gpt-4o-mini';
   const controller = new AbortController();
   let closed = false;
-  req.on('close', () => {
+  res.on('close', () => {
     if (!res.writableEnded) {
       closed = true;
       controller.abort();

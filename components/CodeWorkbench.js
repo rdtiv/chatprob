@@ -561,7 +561,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
                   </section>
                 )}
 
-                {turn.markdown && (
+                {turn.markdown && (turn.live || turn.markdownSource) && (
                   <section
                     id={`code-turn-${index}-step-3`}
                     className="decision-card code-narrative-card"
