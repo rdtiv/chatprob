@@ -51,6 +51,7 @@ import ExactRequest from './lab/ExactRequest';
 import ChangeSomething from './lab/ChangeSomething';
 import NextLab from './lab/NextLab';
 import LabStepper from './lab/LabStepper';
+import ToolsWorkbench from './ToolsWorkbench';
 import DecisionWorkbench from './DecisionWorkbench';
 import CodeWorkbench from './CodeWorkbench';
 import AgentWorkbench from './AgentWorkbench';
@@ -115,6 +116,7 @@ export default function ChatInterface() {
   const [coachStep, setCoachStep] = useState(0);
   const [legendWhyOpen, setLegendWhyOpen] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
+  const [toolsDirty, setToolsDirty] = useState(false);
   const [decisionDirty, setDecisionDirty] = useState(false);
   const [codeDirty, setCodeDirty] = useState(false);
   const [agentDirty, setAgentDirty] = useState(false);
@@ -148,6 +150,7 @@ export default function ChatInterface() {
   const rafRef = useRef(0);
   const unmountedRef = useRef(false);
   const resetArmedTimeoutRef = useRef(null);
+  const toolsRef = useRef(null);
   const decisionRef = useRef(null);
   const codeRef = useRef(null);
   const step3OpenedRef = useRef(false);
@@ -729,13 +732,15 @@ export default function ChatInterface() {
 
   const canReset = mode === 'llm'
     ? messages.length > 0 || isLoading
-    : mode === 'decision'
-      ? decisionDirty
-      : mode === 'agent'
-        ? agentDirty
-        : mode === 'code'
-          ? codeDirty
-          : false;
+    : mode === 'tools'
+      ? toolsDirty
+      : mode === 'decision'
+        ? decisionDirty
+        : mode === 'agent'
+          ? agentDirty
+          : mode === 'code'
+            ? codeDirty
+            : false;
 
   useEffect(() => {
     if (!canReset && resetArmed) {
@@ -748,6 +753,7 @@ export default function ChatInterface() {
     if (resetArmed) {
       disarmReset();
       if (mode === 'llm') clearChat();
+      else if (mode === 'tools') toolsRef.current?.reset();
       else if (mode === 'code') codeRef.current?.reset();
       else if (mode === 'agent') setAgentResetSignal((n) => n + 1);
       else decisionRef.current?.reset();
@@ -1082,6 +1088,13 @@ export default function ChatInterface() {
         {mode === 'home' && (
           <LandingOverview onSelectMode={handleHomeSelect} />
         )}
+        <ToolsWorkbench
+          ref={toolsRef}
+          hidden={mode !== 'tools'}
+          onDirtyChange={setToolsDirty}
+          onOpenLab={switchMode}
+          onHome={goHome}
+        />
         <DecisionWorkbench
           ref={decisionRef}
           hidden={mode !== 'decision'}

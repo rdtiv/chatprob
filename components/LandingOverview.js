@@ -5,6 +5,7 @@ import {
   LAB_STRIP_LABELS,
   MODE_CARDS,
   homeEyebrow,
+  homeGridClass,
   homeSections,
   labCardName,
   labStep,
@@ -87,7 +88,7 @@ export default function LandingOverview({ onSelectMode }) {
               <p className="home-group-caption">{section.caption}</p>
             </div>
           )}
-          <div className={`home-grid is-${Math.min(section.items.length, 3)}-up${section.items.length === 4 ? ' is-quad' : ''}`}>
+          <div className={`home-grid ${homeGridClass(section.items.length)}`}>
             {section.items.map(({ lab, index }) => (
               <LabCard
                 key={lab.id}
