@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { EXACT_REQUEST_HIDE_LABEL, EXACT_REQUEST_LABEL } from '../../lib/coachCopy';
+import { useFollow } from '../useStreamFollow';
 
 // "See the exact request": the same disclosure in every lab. The body is
 // whatever that lab really sent, rendered by the lab; it is only mounted
@@ -8,15 +9,14 @@ export default function ExactRequest({ children, note = null, className = '', on
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const rootRef = useRef(null);
+  const { reveal } = useFollow();
 
   // The link often sits at the bottom edge of its scroller, so the request
   // would open out of sight. Bring it into view; a long one lines up with the
   // top so the link that closes it stays on screen.
   useEffect(() => {
-    if (!open) return;
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    rootRef.current?.scrollIntoView?.({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
-  }, [open]);
+    if (open) reveal(rootRef.current, 'nearest');
+  }, [open, reveal]);
 
   return (
     <div ref={rootRef} className={`request-echo lab-exact${className ? ` ${className}` : ''}`}>

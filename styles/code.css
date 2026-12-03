@@ -88,6 +88,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  /* Room for "Edit and ask again", which arrives when the run ends. */
+  min-height: 30px;
   margin-bottom: -8px;
 }
 
@@ -716,6 +718,20 @@
   margin-left: auto;
 }
 
+/* Held to a fixed height while the model writes and afterwards, so a long
+   function does not move the page; "Show all" opens the rest. */
+.code-fence.is-capped .code-ts {
+  max-height: 320px;
+}
+
+.code-fence-foot {
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+  border-top: 1px solid var(--line);
+  background: var(--wash);
+}
+
 /* Disabled means "nothing to copy yet" or "Copied": a quiet label. */
 .code-fence-copy:disabled {
   background: transparent;
@@ -855,17 +871,25 @@
     padding: 20px;
   }
 
-  /* The model id or live status takes its own line under the label. */
-  .code-answer-bar,
-  .code-fence-bar {
+  /* The model id takes its own line under the label. */
+  .code-answer-bar {
     flex-wrap: wrap;
   }
 
-  .code-answer-meta,
-  .code-fence-status {
+  .code-answer-meta {
     order: 3;
     flex-basis: 100%;
     padding-bottom: 4px;
+  }
+
+  /* The live status stays on the label's line and is cut short if it has to
+     be, so the block is the same height once the run ends and it goes. */
+  .code-fence-status {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   /* The file name drops under the label instead of breaking mid-word. */
