@@ -66,7 +66,7 @@ export default function CodeFlowDiagram({ dataset, turn = null, onSelectStage, o
         <span className="code-flow-heading">{flow.heading}</span>
         {flow.mode === 'recap' && (
           <div className="code-flow-actions">
-            <span className="code-flow-hint">Click any stage to jump</span>
+            <span className="code-flow-hint">Tap a stage to jump to it</span>
             {typeof onAdjustQuery === 'function' && (
               <button
                 type="button"

@@ -1,25 +1,12 @@
 /* Analyze: the table preview, the three-step turn, the TypeScript fence, the
-   sandbox JSON, the number check and the receipt. It reuses Evaluate's column
-   and picker (decision.css); cards, buttons, chips and fields come from
+   sandbox JSON, the number check and the receipt. It reuses Decide's column
+   (decision.css); cards, buttons, chips and fields come from
    base.css. Cross-file source order is load-bearing: keep the @import order in
    globals.css. */
 
 /* --- Picker cards --------------------------------------------------------- */
 
-.code-pick {
-  min-height: 168px;
-}
-
-.code-pick-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-}
-
 /* Row counts and file names are data: mono. */
-.code-pick-meta,
 .code-meta-pill {
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
@@ -32,14 +19,6 @@
 .code-meta-pill code {
   font-family: inherit;
   color: var(--ink);
-}
-
-.code-pick-coach {
-  margin-top: auto;
-  padding-top: 8px;
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  color: var(--ink-3);
 }
 
 /* --- A turn: the question, then three steps ------------------------------- */
@@ -318,15 +297,6 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.code-receipt {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
 }
 
 /* --- Disclosures ----------------------------------------------------------- */
@@ -713,12 +683,6 @@
 
 /* --- The exact requests ---------------------------------------------------- */
 
-.code-request-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .code-request-head {
   display: flex;
   flex-wrap: wrap;
@@ -733,39 +697,6 @@
   font-size: var(--fs-xs);
   font-weight: 400;
   color: var(--ink-3);
-}
-
-.code-request-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.code-request-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--surface);
-}
-
-.code-request-role {
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--accent-text);
-}
-
-.code-request-body {
-  margin: 0;
-  max-height: 180px;
-  overflow: auto;
-  white-space: pre-wrap;
-  word-break: break-word;
 }
 
 /* --- TypeScript fence. The palette is in tokens.css. ----------------------- */
@@ -827,12 +758,6 @@
 .code-step4-head {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.code-followups {
-  display: flex;
-  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -921,9 +846,6 @@
 }
 
 @media (max-width: 860px) {
-  .code-pick {
-    min-height: 0;
-  }
 
   .code-flow {
     padding: 16px 20px 20px;
