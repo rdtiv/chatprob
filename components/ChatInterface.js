@@ -110,7 +110,7 @@ const RESET_ARIA_BY_MODE = {
 
 const SUBBAR_COPY_BY_MODE = {
   decision: { honesty: 'Scores ≠ answers', caption: 'Score options into calibrated probabilities without generating text.' },
-  code: { honesty: CODE_HONESTY, caption: 'Run model-written counting code against a saved table.' },
+  code: { honesty: CODE_HONESTY, caption: 'Model writes TypeScript from a 4-row sample; our server runs it on the full table.' },
   agent: { honesty: AGENT_HONESTY, caption: 'Watch a multi-step tool loop unfold live.' },
 };
 
@@ -133,6 +133,7 @@ export default function ChatInterface() {
   const [legendWhyOpen, setLegendWhyOpen] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
   const [decisionDirty, setDecisionDirty] = useState(false);
+  const [codeDirty, setCodeDirty] = useState(false);
   const [agentDirty, setAgentDirty] = useState(false);
   const [agentResetSignal, setAgentResetSignal] = useState(0);
   // Keyed by follow-up kind ('memory', 'tools'): each one is offered once.
@@ -732,7 +733,9 @@ export default function ChatInterface() {
       ? decisionDirty
       : mode === 'agent'
         ? agentDirty
-        : mode === 'code';
+        : mode === 'code'
+          ? codeDirty
+          : false;
 
   useEffect(() => {
     if (!canReset && resetArmed) {
@@ -1123,7 +1126,7 @@ export default function ChatInterface() {
           <LandingOverview onSelectMode={handleHomeSelect} savedChatCount={messages.length} />
         )}
         <DecisionWorkbench ref={decisionRef} hidden={mode !== 'decision'} onDirtyChange={setDecisionDirty} />
-        <CodeWorkbench ref={codeRef} hidden={mode !== 'code'} />
+        <CodeWorkbench ref={codeRef} hidden={mode !== 'code'} onDirtyChange={setCodeDirty} />
         <div
           id="mode-panel-agent"
           role="tabpanel"

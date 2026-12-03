@@ -84,7 +84,7 @@ function RequestMessageList({ title, subtitle, messages }) {
   );
 }
 
-const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref) {
+const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirtyChange }, ref) {
   const [session, setSession] = useState(initialCodeSession);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState(null);
@@ -175,6 +175,10 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
   }, []);
 
   useImperativeHandle(ref, () => ({ reset }), [reset]);
+
+  useEffect(() => {
+    onDirtyChange?.(session.phase !== 'picker' || session.turns.length > 0 || loading);
+  }, [session.phase, session.turns.length, loading, onDirtyChange]);
 
   const stop = useCallback(() => {
     requestRef.current += 1;
@@ -367,6 +371,15 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false }, ref)
         </section>
       ) : (
         <div className="decision-expand" key={dataset.id}>
+          <div className="workbench-back-row">
+            <button
+              type="button"
+              className="workbench-back-btn"
+              onClick={reset}
+            >
+              ← All tables
+            </button>
+          </div>
           <section className="decision-card" id="code-table-card" aria-label={dataset.title}>
             <header className="decision-card-head">
               <h2>{dataset.title}</h2>
