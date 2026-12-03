@@ -5,8 +5,8 @@ export default function Home() {
   return (
     <div>
       <Head>
-        <title>ChatProb</title>
-        <meta name="description" content="Explore token probabilities and alternative responses" />
+        <title>ChatProb — Four ways modern AI works</title>
+        <meta name="description" content="Four interactive AI labs: Generate token by token, Evaluate a situation, Analyze a table, and run an Agent tool loop." />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="alternate icon" href="/favicon.ico" />
       </Head>
