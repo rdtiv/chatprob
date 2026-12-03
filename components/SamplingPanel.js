@@ -11,19 +11,27 @@ import {
   PENALTY_MIN,
   PENALTY_MAX,
   PENALTY_STEP,
+  deeperControlsMoved,
 } from '../lib/sampling';
 import { KEEP_TURNS_MIN, KEEP_TURNS_MAX, KEEP_TURNS_STEP, KEEP_TURNS_DEFAULT } from '../lib/contextWindow';
-import { WEATHER_TOOL } from '../lib/weatherTool';
 
 export default function SamplingPanel({ id, anchor, onClose }) {
   const panelRef = useRef(null);
   const isSheet = useSheetMode();
-  useAnchoredSurface({ ref: panelRef, isSheet, anchor, remeasureKey: isSheet });
 
   const [entered, setEntered] = useState(false);
   useEffect(() => { setEntered(true); }, []);
 
-  const { temperature, topP, presencePenalty, boring, stream, tools, keepTurns, restoreKeepTurns, setSampling } = useSampling();
+  const { temperature, topP, presencePenalty, boring, stream, keepTurns, restoreKeepTurns, setSampling } = useSampling();
+
+  // Temperature is the one control that visibly changes the odds, so it sits
+  // in front. The rest of Sampling waits behind "Go deeper". It starts open
+  // when one of them is already off its default, so nothing that is shaping
+  // the reply (or holding Temperature at 0) is hidden.
+  const [deeper, setDeeper] = useState(() => deeperControlsMoved({ topP, presencePenalty, boring }));
+  // The popover is placed from its measured height, so it is placed again
+  // when the disclosure changes that height.
+  useAnchoredSurface({ ref: panelRef, isSheet, anchor, remeasureKey: `${isSheet}:${deeper}` });
 
   useEffect(() => {
     const onPointerDown = (event) => {
@@ -83,58 +91,73 @@ export default function SamplingPanel({ id, anchor, onClose }) {
           onChange={(e) => setSampling((s) => ({ ...s, temperature: Number(e.target.value) }))}
         />
         <p className="sampling-row-note">Flattens or sharpens the odds before sampling. 0 always takes the most likely token.</p>
+        {boring && (
+          <p className="sampling-row-note">Held at 0 while Make it repeatable is on. That switch is under Go deeper.</p>
+        )}
       </div>
-      <div className="sampling-row">
-        <div className="sampling-row-head">
-          <label className="sampling-row-label" htmlFor={`${id}-topp`}>Top-p</label>
-          <span className="sampling-row-value">{topP.toFixed(2)}</span>
-        </div>
-        <input
-          id={`${id}-topp`}
-          className="sampling-range"
-          type="range"
-          min={TOP_P_MIN}
-          max={TOP_P_MAX}
-          step={TOP_P_STEP}
-          value={topP}
-          onChange={(e) => setSampling((s) => ({ ...s, topP: Number(e.target.value) }))}
-        />
-        <p className="sampling-row-note">Only considers the most likely tokens whose odds add up to this much. 1 considers everything.</p>
-      </div>
-      <div className="sampling-row">
-        <div className="sampling-row-head">
-          <label className="sampling-row-label" htmlFor={`${id}-pen`}>Presence penalty</label>
-          <span className="sampling-row-value">{presencePenalty.toFixed(2)}</span>
-        </div>
-        <input
-          id={`${id}-pen`}
-          className="sampling-range"
-          type="range"
-          min={PENALTY_MIN}
-          max={PENALTY_MAX}
-          step={PENALTY_STEP}
-          value={presencePenalty}
-          onChange={(e) => setSampling((s) => ({ ...s, presencePenalty: Number(e.target.value) }))}
-        />
-        <p className="sampling-row-note">Pushes the model away from words it has already used. Higher means more wandering.</p>
-      </div>
-      <div className="sampling-row">
-        <div className="sampling-row-head">
-          <label className="sampling-row-label" htmlFor={`${id}-boring`}>Make it repeatable</label>
+      <button
+        type="button"
+        className={`sampling-deeper-toggle${deeper ? ' is-open' : ''}`}
+        aria-expanded={deeper}
+        aria-controls={`${id}-deeper`}
+        onClick={() => setDeeper((open) => !open)}
+      >
+        Go deeper
+        <span className="sampling-deeper-chevron" aria-hidden="true" />
+      </button>
+      <div id={`${id}-deeper`} className="sampling-deeper" hidden={!deeper}>
+        <div className="sampling-row">
+          <div className="sampling-row-head">
+            <label className="sampling-row-label" htmlFor={`${id}-topp`}>Top-p</label>
+            <span className="sampling-row-value">{topP.toFixed(2)}</span>
+          </div>
           <input
-            id={`${id}-boring`}
-            className="sampling-switch"
-            type="checkbox"
-            checked={boring}
-            onChange={(e) => {
-              const on = e.target.checked;
-              setSampling((s) => (on
-                ? { ...s, boring: true, restoreTemperature: s.temperature, temperature: 0 }
-                : { ...s, boring: false, temperature: s.restoreTemperature }));
-            }}
+            id={`${id}-topp`}
+            className="sampling-range"
+            type="range"
+            min={TOP_P_MIN}
+            max={TOP_P_MAX}
+            step={TOP_P_STEP}
+            value={topP}
+            onChange={(e) => setSampling((s) => ({ ...s, topP: Number(e.target.value) }))}
           />
+          <p className="sampling-row-note">Only considers the most likely tokens whose odds add up to this much. 1 considers everything.</p>
         </div>
-        <p className="sampling-row-note">Send the same message twice and the replies should come back nearly identical. Sets temperature to 0 and pins a seed — best-effort, not guaranteed.</p>
+        <div className="sampling-row">
+          <div className="sampling-row-head">
+            <label className="sampling-row-label" htmlFor={`${id}-pen`}>Presence penalty</label>
+            <span className="sampling-row-value">{presencePenalty.toFixed(2)}</span>
+          </div>
+          <input
+            id={`${id}-pen`}
+            className="sampling-range"
+            type="range"
+            min={PENALTY_MIN}
+            max={PENALTY_MAX}
+            step={PENALTY_STEP}
+            value={presencePenalty}
+            onChange={(e) => setSampling((s) => ({ ...s, presencePenalty: Number(e.target.value) }))}
+          />
+          <p className="sampling-row-note">Pushes the model away from words it has already used. Higher means more wandering.</p>
+        </div>
+        <div className="sampling-row">
+          <div className="sampling-row-head">
+            <label className="sampling-row-label" htmlFor={`${id}-boring`}>Make it repeatable</label>
+            <input
+              id={`${id}-boring`}
+              className="sampling-switch"
+              type="checkbox"
+              checked={boring}
+              onChange={(e) => {
+                const on = e.target.checked;
+                setSampling((s) => (on
+                  ? { ...s, boring: true, restoreTemperature: s.temperature, temperature: 0 }
+                  : { ...s, boring: false, temperature: s.restoreTemperature }));
+              }}
+            />
+          </div>
+          <p className="sampling-row-note">Send the same message twice and the replies should come back nearly identical. Sets temperature to 0 and pins a seed — best-effort, not guaranteed.</p>
+        </div>
       </div>
       </div>
       <div className="sampling-section">
@@ -179,7 +202,7 @@ export default function SamplingPanel({ id, anchor, onClose }) {
       </div>
       <div className="sampling-section">
         <h4 className="sampling-section-title">Delivery</h4>
-        <div className={`sampling-row${tools ? ' is-disabled' : ''}`}>
+        <div className="sampling-row">
           <div className="sampling-row-head">
             <label className="sampling-row-label" htmlFor={`${id}-stream`}>Stream the reply</label>
             <input
@@ -187,41 +210,11 @@ export default function SamplingPanel({ id, anchor, onClose }) {
               className="sampling-switch"
               type="checkbox"
               checked={stream}
-              disabled={tools}
-              aria-disabled={tools || undefined}
               onChange={() => setSampling((s) => ({ ...s, stream: !s.stream }))}
             />
           </div>
           <p className="sampling-row-note">The reply is built one token at a time either way — streaming just lets you watch.</p>
-          {tools && (
-            <p className="sampling-row-note">Tools are on, so this turn arrives whole. The first request ends in a tool call rather than in words — there is nothing to watch appear.</p>
-          )}
         </div>
-      </div>
-      <div className="sampling-section">
-        <h4 className="sampling-section-title">Tools</h4>
-        <div className="sampling-row">
-          <div className="sampling-row-head">
-            <label className="sampling-row-label" htmlFor={`${id}-tools`}>Let it call a weather tool</label>
-            <input
-              id={`${id}-tools`}
-              className="sampling-switch"
-              type="checkbox"
-              checked={tools}
-              onChange={() => setSampling((s) => ({ ...s, tools: !s.tools }))}
-            />
-          </div>
-          <p className="sampling-row-note">Off, the model answers from training alone, and its training stopped years ago. On, we offer it one function it can ask for &mdash; it still cannot run anything itself.</p>
-        </div>
-        <div className="tool-description">
-          <p className="tool-description-name">{WEATHER_TOOL.function.name}</p>
-          <p>{WEATHER_TOOL.function.description}</p>
-          <p className="tool-description-param">
-            location <span>(string, required)</span>
-          </p>
-          <p>{WEATHER_TOOL.function.parameters.properties.location.description}</p>
-        </div>
-        <p className="sampling-row-note">This is the whole briefing. The description is the only documentation the model gets: it reads this, decides whether your question needs it, and writes the arguments itself.</p>
       </div>
     </div>
   );

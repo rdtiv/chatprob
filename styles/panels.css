@@ -396,6 +396,52 @@
   color: var(--ink-3);
 }
 
+/* "Go deeper": the rest of Sampling, behind one row. A full-width row so
+   the tap target is 44px tall on a phone without looking like a button. */
+.sampling-deeper-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 8px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .sampling-deeper-toggle:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.sampling-deeper-chevron {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  transition: transform var(--dur-2) var(--ease);
+}
+
+.sampling-deeper-toggle.is-open .sampling-deeper-chevron {
+  transform: rotate(180deg);
+}
+
+.sampling-deeper[hidden] {
+  display: none;
+}
+
 /* Must stay after the .sampling-panel base rules: equal specificity, source
    order decides. The .is-in compounds are (0,3,0), so they are listed
    explicitly — a bare .sampling-panel would no longer beat them. */
@@ -526,39 +572,4 @@
   border: none;
   padding: 0;
   cursor: pointer;
-}
-
-/* 16px side margin matches .sampling-row padding. */
-.tool-description {
-  margin: 4px 16px 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background-color: var(--paper);
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-
-.tool-description p {
-  margin: 0 0 4px;
-}
-
-.tool-description p:last-child {
-  margin-bottom: 0;
-}
-
-.tool-description-name {
-  font-family: var(--font-mono);
-  color: var(--accent-text);
-}
-
-.tool-description-param {
-  font-family: var(--font-mono);
-  color: var(--ink);
-  margin-top: 6px;
-}
-
-.tool-description-param span {
-  color: var(--ink-3);
 }

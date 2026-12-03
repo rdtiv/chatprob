@@ -1,7 +1,8 @@
 import { CHANGE_SOMETHING_LABEL } from '../../lib/coachCopy';
 
 // "Now change something": two or three chips that re-run the open example
-// with one thing altered. Each chip is { id, label, onClick, disabled }.
+// with one thing altered. Each chip is { id, label, onClick, disabled }. A
+// chip with `link` goes somewhere else instead of re-running, and looks it.
 export default function ChangeSomething({ chips, disabled = false, note = null, className = '' }) {
   const shown = (chips || []).filter(Boolean);
   if (shown.length === 0) return null;
@@ -13,7 +14,7 @@ export default function ChangeSomething({ chips, disabled = false, note = null, 
           <button
             key={chip.id ?? chip.label}
             type="button"
-            className="lab-chip"
+            className={`lab-chip${chip.link ? ' is-link' : ''}`}
             disabled={disabled || chip.disabled}
             onClick={chip.onClick}
           >

@@ -365,6 +365,15 @@ kbd {
   background: var(--line);
 }
 
+/* A chip that goes to another lab instead of re-running this one: no wash,
+   accent text, so it reads as a link sitting among the buttons. */
+.lab-chip.is-link {
+  background: transparent;
+  border-color: var(--line-2);
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
 .lab-chip:disabled {
   opacity: 0.5;
   cursor: not-allowed;

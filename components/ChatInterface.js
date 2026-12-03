@@ -21,6 +21,7 @@ import { needsCutoffNote, mentionsWeather } from '../lib/cutoffRelevance';
 import {
   COACH_TEXT_COLOR,
   COACH_TEXT_COST,
+  COACH_TEXT_COST_CLOSED,
   COACH_TEXT_TABS,
   LEGEND_BANDS,
   MODE_CARDS,
@@ -109,7 +110,6 @@ export default function ChatInterface() {
     boring: false,
     restoreTemperature: TEMP_DEFAULT,
     stream: true,
-    tools: false,                          // the weather tool is offered only when this is on
     keepTurns: KEEP_ALL,                   // null = replay the whole transcript
     restoreKeepTurns: KEEP_TURNS_DEFAULT,  // remembered slider position while the switch is off
   });
@@ -153,7 +153,6 @@ export default function ChatInterface() {
   const toolsRef = useRef(null);
   const decisionRef = useRef(null);
   const codeRef = useRef(null);
-  const step3OpenedRef = useRef(false);
 
   const setTemperature = useCallback((t) => setSampling((s) => ({ ...s, temperature: t })), []);
   const setTopP = useCallback((next) => setSampling((s) => ({ ...s, topP: next })), []);
@@ -394,12 +393,9 @@ export default function ChatInterface() {
       top_p: snapshot.topP,
       presence_penalty: snapshot.presencePenalty,
       ...(snapshot.boring ? { seed: BORING_SEED } : {}),
-      ...(snapshot.tools ? { tools: true } : {}),
     };
 
-    // Tools force the JSON path — the first request ends in a tool call, not
-    // in tokens, and the server enforces the same rule.
-    if (snapshot.stream && !snapshot.tools) {
+    if (snapshot.stream) {
       await sendMessageStreaming(requestBody, snapshot, startedAt);
       return;
     }
@@ -438,16 +434,12 @@ export default function ChatInterface() {
           echoedMessages: Array.isArray(data.echoedMessages) ? data.echoedMessages : null,
           echoedTools: Array.isArray(data.echoedTools) ? data.echoedTools : null,
           echoedToolChoice: data.echoedToolChoice ?? null,
-          toolCall: data.toolCall ?? null,
-          toolResult: data.toolResult ?? null,
-          toolCalls: data.toolCalls ?? null,
-          toolResults: data.toolResults ?? null,
           timing: { ttftMs: totalMs, totalMs, streamed: false },
         },
       ]);
     } catch (error) {
       if (error.name === 'AbortError') {
-        // Clear-chat also aborts an in-flight tools turn; the fetch rejects
+        // Clear-chat also aborts an in-flight turn; the fetch rejects
         // with AbortError and there is no message to append — the chat was
         // emptied on purpose, so no error bubble and nothing to persist.
         // A Stop click is different: the user message is still on screen and
@@ -785,13 +777,9 @@ export default function ChatInterface() {
     if (coachStep === 1 && step2TargetIndex < 0) advanceCoach(1);
   }, [coachStep, step2TargetIndex, advanceCoach]);
 
+  // The cost card stays closed until the learner opens it. The third coach
+  // mark sits on the closed card and says where to look.
   const step3Eligible = settledReplies.length >= 2;
-  useEffect(() => {
-    if (coachStep === 2 && step3Eligible && !step3OpenedRef.current) {
-      step3OpenedRef.current = true;
-      setLessonOpen(true);
-    }
-  }, [coachStep, step3Eligible]);
 
   let lastUserIndex = -1;
   messages.forEach((item, index) => {
@@ -808,9 +796,9 @@ export default function ChatInterface() {
 
   // "Now change something": each chip turns a Control the visitor has not
   // found yet into one tap, offered straight after a reply that the Control
-  // would have changed. A typed weather question gets the tool chip too: with
-  // tools off the model can only decline, and that decline is the setup for
-  // the tool round trip.
+  // would have changed. A weather question gets a chip that leads to the
+  // Tools lab instead: here the model can only decline, and that decline is
+  // the setup for the round trip shown there.
   const activeExample = exampleForConversation(messages);
   const activeExampleIndex = activeExample
     ? GENERATE_EXAMPLES.findIndex((example) => example.id === activeExample.id)
@@ -825,6 +813,10 @@ export default function ChatInterface() {
       })
     : [];
   const applyChange = (chip) => {
+    if (chip.lab) {
+      switchMode(chip.lab);
+      return;
+    }
     // The Control moves and stays moved, so the Controls button shows what
     // the chip did; the override makes this send use it straight away.
     const override = Object.keys(chip.override || {}).length ? chip.override : null;
@@ -937,7 +929,7 @@ export default function ChatInterface() {
         </span>
       </button>
       {coachStep === 2 && step3Eligible && (
-        <CoachMark step={3} total={COACH_TOTAL} text={COACH_TEXT_COST} onDone={() => advanceCoach(2)} />
+        <CoachMark step={3} total={COACH_TOTAL} text={lessonOpen ? COACH_TEXT_COST : COACH_TEXT_COST_CLOSED} onDone={() => advanceCoach(2)} />
       )}
       <div id="conversation-lesson-body" className="conversation-lesson-body">
         <PromptStaircase messages={messages} />
@@ -1076,7 +1068,6 @@ export default function ChatInterface() {
                         {sampling.keepTurns === 0 ? 'memory none' : `memory last ${sampling.keepTurns}`}
                       </span>
                     )}
-                    {sampling.tools && <span className="control-chip">tool on</span>}
                     {sampling.boring && <span className="control-chip">repeatable</span>}
                   </button>
                 </div>
@@ -1251,7 +1242,7 @@ export default function ChatInterface() {
         </div>
         {mode === 'llm' && !isLoading && (
           <ChangeSomething
-            chips={changeChips.map((chip) => ({ id: chip.id, label: chip.label, onClick: () => applyChange(chip) }))}
+            chips={changeChips.map((chip) => ({ id: chip.id, label: chip.label, link: Boolean(chip.lab), onClick: () => applyChange(chip) }))}
             note={generateChangeNote(activeExample)}
           />
         )}
