@@ -151,9 +151,10 @@
 
 .lab-crumb {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 4px 16px;
   min-height: 36px;
 }
 
