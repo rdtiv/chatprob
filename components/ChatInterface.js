@@ -34,6 +34,7 @@ import {
 import {
   GENERATE_EXAMPLES,
   exampleForConversation,
+  exampleStartOverride,
   generateChangeChips,
   generateChangeNote,
 } from '../lib/generateExamples';
@@ -1120,7 +1121,12 @@ export default function ChatInterface() {
                 examples={GENERATE_EXAMPLES}
                 onPick={(id) => {
                   const example = GENERATE_EXAMPLES.find((item) => item.id === id);
-                  if (example) sendMessage(example.prompt, example.source, null, example.id);
+                  if (!example) return;
+                  // A chip in an earlier example may have left Controls where
+                  // this one cannot start from; put that one setting back.
+                  const override = exampleStartOverride(example, sampling);
+                  if (override) setSampling((current) => ({ ...current, ...override }));
+                  sendMessage(example.prompt, example.source, override, example.id);
                 }}
               />
               <NextLab labId="generate" onOpenLab={switchMode} onHome={goHome} />
