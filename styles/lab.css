@@ -545,7 +545,7 @@
 
 /* While the band is showing, a control reached with Tab is scrolled into view
    above it, not behind it: the band's 60px and a little air. */
-[data-new-below] :where(a, button, input, select, textarea, summary, [tabindex]):not(.new-below-pill) {
+[data-new-below] :where(a, button, input, select, textarea, summary, pre, [tabindex]):not(.new-below-pill) {
   scroll-margin-bottom: 72px;
 }
 

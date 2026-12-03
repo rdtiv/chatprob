@@ -8,6 +8,7 @@ import {
   innerConsumes,
   keyScrolls,
   leave,
+  nudgeAboveBand,
   rest,
   resume,
   revealTop,
@@ -39,7 +40,21 @@ const SETTLE_MS = 600;
 const ARRIVE_MS = 1500;
 
 const EDITABLE = 'input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select, [contenteditable=""], [contenteditable="true"]';
-const CONTROL = 'button, a[href], summary, input, [role]';
+// Real controls only. Every lab is a labelled region (a tabpanel), so a bare
+// [role] would match each line of text inside it.
+const CONTROL = [
+  'button', 'a[href]', 'summary', 'input',
+  '[role="button"]', '[role="link"]', '[role="tab"]', '[role="switch"]', '[role="checkbox"]',
+  '[role="radio"]', '[role="slider"]', '[role="spinbutton"]', '[role="combobox"]', '[role="listbox"]',
+  '[role="option"]', '[role="menuitem"]', '[role="menuitemradio"]', '[role="menuitemcheckbox"]',
+  '[role="textbox"]',
+].join(', ');
+// Controls that use the arrows, Home, End, and the Page keys themselves.
+const WIDGET = [
+  'input[type="range"]', 'input[type="radio"]', '[role="slider"]', '[role="spinbutton"]', '[role="tab"]',
+  '[role="radio"]', '[role="combobox"]', '[role="listbox"]', '[role="option"]', '[role="menuitem"]',
+  '[role="menuitemradio"]', '[role="menuitemcheckbox"]',
+].join(', ');
 
 function scrolls(el) {
   const { overflowY } = window.getComputedStyle(el);
@@ -328,6 +343,8 @@ export function useStreamFollow(nodeRef, { live = false } = {}) {
         altKey: event.altKey,
         editable: Boolean(target?.closest(EDITABLE)),
         control: Boolean(target?.closest(CONTROL)),
+        widget: Boolean(target?.closest(WIDGET)),
+        prevented: event.defaultPrevented,
       });
       if (!scrollsPage) return;
       if (target && scroller.contains(target) && takenInside(target, scroller, null)) return;
@@ -495,8 +512,31 @@ export function FollowTail({ padRef, pill, onResume }) {
     scroller.setAttribute('data-new-below', '');
     const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
     sizes?.observe(scroller);
+    // The stylesheet covers most controls. This catches what it cannot: a
+    // box that scrolls and so takes focus with no tabindex, and a control
+    // the browser judged close enough and left behind the band.
+    let frame = 0;
+    const onFocusIn = (event) => {
+      const el = event.target;
+      if (!(el instanceof Element) || dock.contains(el) || !el.matches(':focus-visible')) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (document.activeElement !== el || scroller.clientHeight === 0) return;
+        const viewTop = scroller.getBoundingClientRect().top + scroller.clientTop;
+        const at = el.getBoundingClientRect();
+        const by = nudgeAboveBand({
+          top: at.top - viewTop,
+          bottom: at.bottom - viewTop,
+          viewHeight: scroller.clientHeight,
+        });
+        if (by > 0) scrollNow(scroller, scroller.scrollTop + by);
+      });
+    };
+    scroller.addEventListener('focusin', onFocusIn);
     return () => {
       sizes?.disconnect();
+      cancelAnimationFrame(frame);
+      scroller.removeEventListener('focusin', onFocusIn);
       scroller.removeAttribute('data-new-below');
     };
   }, [pill]);
