@@ -892,7 +892,7 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
             <footer className="agent-receipts">
               <Receipt
                 model={session.model}
-                time={session.totalMs > 0 ? `${(session.totalMs / 1000).toFixed(1)}s` : null}
+                time={session.totalMs > 0 ? `${(session.totalMs / 1000).toFixed(1)} s` : null}
                 tokens={session.usage ? formatTokenSummary(session.usage) : null}
                 cost={receiptCost}
               />
