@@ -92,26 +92,14 @@
   gap: 16px;
 }
 
-/* No card is left alone on a row (homeGridClass in lib/coachCopy.js): four
-   labs sit two by two, and five sit as two wide cards over three. */
+/* Rows of three; four labs sit two by two (homeGridClass in
+   lib/coachCopy.js). */
 .home-grid.is-2-up {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .home-grid.is-1-up {
   grid-template-columns: minmax(0, 1fr);
-}
-
-.home-grid.is-2-over-3 {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-
-.home-grid.is-2-over-3 > * {
-  grid-column: span 2;
-}
-
-.home-grid.is-2-over-3 > :nth-child(-n + 2) {
-  grid-column: span 3;
 }
 
 /* The card is an article; its name is the link, stretched over the whole
@@ -226,14 +214,8 @@
   }
 
   .home-grid,
-  .home-grid.is-2-up,
-  .home-grid.is-2-over-3 {
+  .home-grid.is-2-up {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home-grid.is-2-over-3 > *,
-  .home-grid.is-2-over-3 > :nth-child(-n + 2) {
-    grid-column: auto;
   }
 
   .home-card {
