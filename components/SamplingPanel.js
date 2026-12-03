@@ -174,7 +174,7 @@ export default function SamplingPanel({ id, anchor, onClose }) {
             aria-disabled={!forgetting}
             onChange={(e) => setSampling((s) => ({ ...s, keepTurns: Number(e.target.value) }))}
           />
-          <p className="sampling-row-note">0 replays nothing but the message you just typed; each step adds one earlier exchange back. The system prompt never falls off — the server adds it to every request.</p>
+          <p className="sampling-row-note">0 replays nothing but the message you just typed; each notch adds one earlier exchange back. The system prompt never falls off — the server adds it to every request.</p>
         </div>
       </div>
       <div className="sampling-section">

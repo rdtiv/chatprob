@@ -147,13 +147,6 @@
   opacity: 0.45;
 }
 
-.header-home-meta {
-  font-size: var(--fs-xs);
-  line-height: 1.4;
-  color: var(--ink-3);
-  text-align: right;
-}
-
 /* Lab tabs: numbered pills, the current one ink on paper. */
 .mode-tabs {
   position: relative;
@@ -214,11 +207,6 @@
   color: var(--on-ink-muted);
 }
 
-.mode-subtitle {
-  font-size: var(--fs-xs);
-  color: var(--ink-3);
-}
-
 /* Reset. "Reset" and "Reset?" keep one width, so the confirming click lands
    on the same button. */
 .header-nav-row .decision-reset {
@@ -239,8 +227,9 @@
   background: var(--danger-soft);
 }
 
-/* Second row: what the colours mean (Generate) or the lab's one-line caveat.
-   It lines up with the lab column below it. */
+/* Second row, Generate only: what the colours mean, and Controls. It lines
+   up with the lab column below it. The other labs carry their catch in the
+   lab's own opening, so their header is one row. */
 .header-subbar {
   display: flex;
   align-items: center;
@@ -342,20 +331,6 @@
   color: var(--on-ink);
 }
 
-.header-mode-strip {
-  display: flex;
-  align-items: baseline;
-  gap: 4px 16px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.header-mode-caption {
-  font-size: var(--fs-xs);
-  line-height: 1.4;
-  color: var(--ink-3);
-}
-
 /* Controls: a secondary button that carries the current settings as data. */
 .sampling-button {
   gap: 8px;
@@ -395,27 +370,148 @@
   overflow: hidden;
 }
 
-/* --- Back-to-picker row shared by Evaluate, Analyze and Agent ------------- */
-.workbench-back-row {
+/* --- Lab stepper ----------------------------------------------------------
+   The phone form of the tabs: one button that names where you are and opens
+   a menu of every lab. Hidden on wide screens, where the tabs show. */
+.lab-stepper {
+  display: none;
+  min-width: 0;
+}
+
+.lab-stepper-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.lab-stepper-button[aria-expanded='true'] {
+  background: var(--wash);
+  border-color: var(--ink-3);
+}
+
+.lab-stepper-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lab-stepper-caret {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: var(--ink-3);
+  transition: transform var(--dur-1) var(--ease);
+}
+
+.lab-stepper-button[aria-expanded='true'] .lab-stepper-caret {
+  transform: rotate(180deg);
+}
+
+.lab-stepper-menu {
+  display: none;
+  position: fixed;
+  left: var(--gutter);
+  right: var(--gutter);
+  z-index: 30;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  padding: 6px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+
+.lab-stepper-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .lab-stepper-item:hover {
+    background: var(--wash);
+  }
+}
+
+.lab-stepper-item.is-current {
+  background: var(--wash);
+}
+
+.lab-stepper-item-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.lab-stepper-item.is-current .lab-stepper-item-n {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.lab-stepper-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lab-stepper-item-name {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.lab-stepper-item-kicker {
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--ink-3);
 }
 
 /* --- Phone ---------------------------------------------------------------
-   Row one: brand mark, the tabs (they scroll sideways), Reset. Row two: the
-   legend or the lab's caveat, then Controls at the end. That is also the
-   order of the markup, so keyboard focus follows what the eye sees. The name
-   and the long captions collapse; the caveat line stays. */
+   Row one: brand mark, the lab stepper, Reset. Row two, in Generate only: the
+   legend, then Controls at the end. That is also the order of the markup, so
+   keyboard focus follows what the eye sees. The brand name collapses. */
 @media (max-width: 860px) {
   .header-home-bar {
     min-height: 56px;
-  }
-
-  .header-home-meta {
-    display: none;
   }
 
   .header-two-tier {
@@ -450,27 +546,18 @@
   }
 
   .mode-tabs {
-    grid-column: 2;
-    grid-row: 1;
-    height: 56px;
-    padding: 0 16px 0 4px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    -webkit-mask-image: linear-gradient(to right, var(--scrim-edge) calc(100% - 20px), transparent);
-    mask-image: linear-gradient(to right, var(--scrim-edge) calc(100% - 20px), transparent);
-  }
-
-  .mode-tabs::-webkit-scrollbar {
     display: none;
   }
 
-  .mode-tab {
-    height: 36px;
-    padding: 0 12px;
-    gap: 6px;
-    font-size: var(--fs-xs);
+  .lab-stepper {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    padding: 8px 8px 8px 4px;
+  }
+
+  .lab-stepper-menu {
+    display: flex;
   }
 
   .sampling-button {
@@ -500,8 +587,7 @@
     font-size: var(--fs-xs);
   }
 
-  .legend-inline,
-  .header-mode-strip {
+  .legend-inline {
     flex: 1 1 auto;
   }
 
@@ -514,50 +600,23 @@
     margin-left: auto;
   }
 
-  .header-mode-strip {
-    align-items: center;
-  }
-
-  .header-mode-caption {
-    display: none;
-  }
 }
 
-/* Narrow phones: the labs you are not in collapse to their number, so the
-   whole row (brand, four labs, Reset) fits down to a 320px screen. The names
-   stay in the accessibility tree. */
+/* Narrow phones: tighter padding, so the whole row (brand, stepper, Reset)
+   fits down to a 320px screen. */
 @media (max-width: 480px) {
   .header-brand-btn {
     margin-left: -6px;
     padding: 6px 4px 6px 6px;
   }
 
-  .mode-tabs {
-    gap: 2px;
-    padding: 0 8px 0 2px;
-    -webkit-mask-image: linear-gradient(to right, var(--scrim-edge) calc(100% - 8px), transparent);
-    mask-image: linear-gradient(to right, var(--scrim-edge) calc(100% - 8px), transparent);
+  .lab-stepper {
+    padding: 8px 6px 8px 2px;
   }
 
-  .mode-tab {
-    padding: 0 8px;
-    gap: 5px;
-  }
-
-  .mode-tab:not(.is-active) {
-    justify-content: center;
-    flex: none;
-    width: 36px;
-    padding: 0;
-  }
-
-  .mode-tab:not(.is-active) .mode-tab-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .lab-stepper-button {
+    gap: 4px;
+    padding: 0 8px 0 10px;
   }
 
   .sampling-button {
@@ -571,16 +630,5 @@
 
   .legend-inline {
     gap: 4px 10px;
-  }
-}
-
-/* The smallest phones: tighter numbers so all four labs stay in view. */
-@media (max-width: 360px) {
-  .mode-tabs {
-    gap: 1px;
-  }
-
-  .mode-tab:not(.is-active) {
-    width: 28px;
   }
 }

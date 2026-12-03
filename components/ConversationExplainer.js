@@ -102,15 +102,8 @@ export default function ConversationExplainer({
 }) {
   const cachedTokens = totalCachedTokens(messages);
 
-  if (!turns || !lastAssistant?.usage) {
-    return (
-      <p className="conversation-explainer">
-        Green means the word was expected — not that it&rsquo;s true.
-        {' '}Send a message and this panel shows what the model did with your tokens and what it cost.
-        {' '}Try sending <strong>strawberry</strong>: your message will show it as three pieces, not ten letters. That is why counting letters is hard for a model.
-      </p>
-    );
-  }
+  // Nothing to explain before the first reply; the lab's opening does that.
+  if (!turns || !lastAssistant?.usage) return null;
 
   // lastIn/prevIn: when the caller supplies a finite lastIn (the normal
   // path), use it and prevIn as given — that pair is turn-to-turn,

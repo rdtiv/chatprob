@@ -8,36 +8,47 @@
   flex-direction: column;
 }
 
-/* --- Empty start --------------------------------------------------------- */
+/* --- The lab template inside the transcript ------------------------------ */
 
-.prompt-chips {
+/* Before the first message: the opening, the example cards, the Next footer.
+   The extra top padding matches the other labs' 48px. */
+.lab-landing {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  padding: 16px 0 16px;
+}
+
+/* A conversation is open: the back link and, for an example, its title. */
+.lab-open-head {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
-  padding: 0 0 20px;
+  margin-bottom: 24px;
 }
 
-.prompt-chips-label {
-  flex-basis: 100%;
-  margin-top: 8px;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--ink);
+/* Under the newest reply: the receipt and the exact request. */
+.lab-after {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 24px;
 }
 
-.prompt-chips-hint {
-  flex-basis: 100%;
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  color: var(--ink-3);
+.lab-after .lab-exact {
+  align-self: stretch;
 }
 
-/* Follow-up chip strip: docked above the composer, aligned to the column.
-   Child combinator — .prompt-chips is also the empty-start chip rows. */
-.chat-container > .prompt-chips {
+.messages-container > .lab-next {
+  margin-top: 24px;
+}
+
+/* "Now change something": docked above the composer, aligned to the column,
+   so the next thing to try is always one tap away. */
+.chat-container > .lab-change {
   flex: 0 0 auto;
+  margin: 0;
+  gap: 8px;
   padding: 12px var(--col-pad) 0;
   border-top: 1px solid var(--line);
   background: var(--paper);
@@ -457,6 +468,15 @@
     padding-bottom: 24px;
   }
 
+  .lab-landing {
+    padding: 8px 0;
+  }
+
+  .lab-open-head {
+    gap: 4px;
+    margin-bottom: 16px;
+  }
+
   .message {
     margin-bottom: 20px;
   }
@@ -485,7 +505,7 @@
 }
 
 @media (pointer: coarse) {
-  .prompt-chip {
+  .lab-chip {
     min-height: 44px;
   }
 

@@ -108,16 +108,6 @@
   color: var(--ink-2);
 }
 
-/* The opening line on an empty Generate lab: the lab's lead paragraph. */
-.empty-start .conversation-explainer {
-  margin: 0 0 24px;
-  max-width: 60ch;
-  font-size: var(--fs-lg);
-  line-height: 1.5;
-  color: var(--ink);
-  text-wrap: pretty;
-}
-
 .rate-card {
   margin: 8px 0 0;
   font-size: var(--fs-xs);
@@ -196,10 +186,5 @@
   .conversation-lesson-values {
     display: block;
     min-width: 0;
-  }
-
-  .empty-start .conversation-explainer {
-    font-size: var(--fs-md);
-    line-height: 1.55;
   }
 }
