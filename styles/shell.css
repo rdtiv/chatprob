@@ -509,6 +509,20 @@
    Row one: brand mark, the lab stepper, Reset. Row two, in Generate only: the
    legend, then Controls at the end. That is also the order of the markup, so
    keyboard focus follows what the eye sees. The brand name collapses. */
+/* Six tabs fit on one row with their names from 861px up. Between there and
+   1023px they sit a little closer, so the row keeps clear air on both sides;
+   at 860px and under the stepper takes over. */
+@media (min-width: 861px) and (max-width: 1023px) {
+  .mode-tabs {
+    gap: 2px;
+  }
+
+  .mode-tab {
+    gap: 6px;
+    padding: 0 10px;
+  }
+}
+
 @media (max-width: 860px) {
   .header-home-bar {
     min-height: 56px;
