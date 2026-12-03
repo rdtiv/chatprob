@@ -9,6 +9,7 @@ import { RequestEchoBody, RequestEchoNote, hasRequestEcho } from './RequestEcho'
 import SamplingPanel from './SamplingPanel';
 import ForgottenDivider from './ForgottenDivider';
 import { SamplingProvider } from './SamplingContext';
+import { FollowProvider, FollowTail, useBrowserLayoutEffect, useStreamFollow } from './useStreamFollow';
 import { loadTokenizer } from '../lib/tokenizer';
 import { TEMP_DEFAULT, TOP_P_DEFAULT, PENALTY_DEFAULT, BORING_SEED } from '../lib/sampling';
 import { pruneForStorage } from '../lib/persistence';
@@ -71,7 +72,6 @@ const COMPOSER_MAX_HEIGHT = 132; // keep in sync with .message-input max-height 
 const COACH_KEY = 'chatprobCoach';
 const COACH_TOTAL = 3;
 
-const SCROLL_SLOP = 48;
 
 const emptyCompletions = () => [
   { text: '', tokenProbabilities: [] },
@@ -126,14 +126,16 @@ export default function ChatInterface() {
   const [mode, setMode] = useState('home');
   const [panelAnchor, setPanelAnchor] = useState({ x: 0, y: 0 });
   const panelId = useId();
-  const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
   const inFlightRef = useRef(false);
   const composerRef = useRef(null);
   const tokenizerStartedRef = useRef(false);
   const samplingButtonRef = useRef(null);
-  const atBottomRef = useRef(true);
-  const nextScrollBehaviorRef = useRef('auto');
+  // Set by the restore from storage, and by the learner pressing the cost
+  // card's own toggle; each asks for one scroll once that render is on screen.
+  const restoredRef = useRef(false);
+  const lessonAskedRef = useRef(false);
+  const costPanelRef = useRef(null);
   const abortRef = useRef(null);
   // Set true by the Stop button just before it aborts, so the catch blocks
   // can tell a user-initiated stop (append an aborted-turn message) apart
@@ -208,35 +210,26 @@ export default function ChatInterface() {
     }
   }, [routerReady, router]);
 
-  const scrollToBottom = (behavior = 'smooth') => {
-    messagesEndRef.current?.scrollIntoView({ behavior });
-  };
+  // All scrolling in this lab goes through the shared follow: a new turn is
+  // anchored under the header once, the reply is followed only after it
+  // outgrows the view, and never against the reader (lib/scrollFollow.js).
+  const follow = useStreamFollow(messagesContainerRef, { live: isLoading });
+  const { toEnd: followToEnd, reveal: followReveal } = follow;
 
-  // Streaming flushes fire many times a second; only autoscroll while the user
-  // is already at (or near) the bottom, and only "smooth" right after a send.
-  useEffect(() => {
-    // Nothing to follow in an empty transcript: scrolling there would push the
-    // opening explainer off the top of short screens.
-    if (messages.length > 0 && atBottomRef.current) scrollToBottom(nextScrollBehaviorRef.current);
-    nextScrollBehaviorRef.current = 'auto';
-  }, [messages]);
+  // A conversation restored on reload lands on its latest turn, at once.
+  useBrowserLayoutEffect(() => {
+    if (!restoredRef.current || messages.length === 0) return;
+    restoredRef.current = false;
+    followToEnd();
+  }, [messages, followToEnd]);
 
-  // The cost card lives inside the scrolling transcript, so opening or
-  // closing it changes the scroll height; keep the view pinned to the bottom
-  // if that is where the user was.
+  // The cost card lives inside the transcript. When the learner opens it,
+  // bring it into view; when a coach step opens it, leave the page alone.
   useEffect(() => {
-    if (atBottomRef.current) scrollToBottom('auto');
-  }, [lessonOpen]);
-
-  useEffect(() => {
-    const el = messagesContainerRef.current;
-    if (!el) return undefined;
-    const onScroll = () => {
-      atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= SCROLL_SLOP;
-    };
-    el.addEventListener('scroll', onScroll);
-    return () => el.removeEventListener('scroll', onScroll);
-  }, []);
+    if (!lessonAskedRef.current) return;
+    lessonAskedRef.current = false;
+    if (lessonOpen) followReveal(costPanelRef.current, 'nearest');
+  }, [lessonOpen, followReveal]);
 
   // Abort any in-flight stream on unmount so a late chunk never lands on a gone component.
   // The flag must reset in the effect body: StrictMode's dev double-mount runs the cleanup
@@ -313,6 +306,7 @@ export default function ChatInterface() {
             const { isStreaming, ...rest } = m;
             return { ...rest, error: true, aborted: true, usage: null, timing: null };
           });
+          restoredRef.current = healed.length > 0;
           setMessages(healed);
         }
       }
@@ -386,8 +380,6 @@ export default function ChatInterface() {
     };
     const conversation = [...messages, userMessage];
     setMessages(conversation);
-    atBottomRef.current = true;
-    nextScrollBehaviorRef.current = 'smooth';
     setCurrentMessage('');
     setIsLoading(true);
 
@@ -911,13 +903,16 @@ export default function ChatInterface() {
   });
 
   const costPanel = sessionBilled > 0 && (
-    <div className={`conversation-lesson${lessonOpen ? ' is-open' : ''}`} data-lesson="cost">
+    <div ref={costPanelRef} className={`conversation-lesson${lessonOpen ? ' is-open' : ''}`} data-lesson="cost">
       <button
         type="button"
         className="conversation-lesson-summary"
         aria-expanded={lessonOpen}
         aria-controls="conversation-lesson-body"
-        onClick={() => setLessonOpen((open) => !open)}
+        onClick={() => {
+          lessonAskedRef.current = true;
+          setLessonOpen((open) => !open);
+        }}
       >
         <div className="conversation-lesson-metrics">
           <p className="conversation-lesson-title">What each request carried</p>
@@ -1123,6 +1118,7 @@ export default function ChatInterface() {
           hidden={mode !== 'llm'}
           ref={messagesContainerRef}
         >
+          <FollowProvider value={follow.api}>
           {!hasConversation && (
             <div className="lab-landing">
               <LabIntro labId="generate" />
@@ -1142,7 +1138,7 @@ export default function ChatInterface() {
             </div>
           )}
           {hasConversation && (
-            <div className="lab-open-head">
+            <div className="lab-open-head" data-follow-anchor="start">
               <LabCrumb
                 onBack={clearChat}
                 index={activeExampleIndex}
@@ -1194,6 +1190,7 @@ export default function ChatInterface() {
               replayedPromptIn={roundPrompt(priorAssistant, 'first')}
               lastReplyTokens={selectedReplyTokens(priorAssistant)}
               previousToolsOffered={offeredTools(priorAssistant)}
+              awaitingReply={isLoading && message.role === 'user' && index >= messages.length - 2}
               tabsLocked={messages.slice(index + 1).some((item) => item.role === 'user')}
               tokenizer={tokenizer}
               forgotten={forgetting.truncated && index < forgetting.cutoffIndex}
@@ -1208,7 +1205,7 @@ export default function ChatInterface() {
             ];
           })}
           {isLoading && !messages.some((m) => m.isStreaming && m.completions?.[0]?.tokenProbabilities?.length) && (
-            <div className="typing-dots">
+            <div className="typing-dots" data-follow-edge="">
               <span />
               <span />
               <span />
@@ -1232,7 +1229,11 @@ export default function ChatInterface() {
           {hasConversation && !isLoading && (
             <NextLab labId="generate" onOpenLab={switchMode} onHome={goHome} compact />
           )}
-          <div ref={messagesEndRef} />
+          {/* Once a turn has settled, everything it produced counts as its
+              newest content: the receipt, the exact request, the cost card. */}
+          {hasConversation && !isLoading && <div data-follow-edge="" />}
+          <FollowTail {...follow.tail} />
+          </FollowProvider>
         </div>
         {mode === 'llm' && !isLoading && (
           <ChangeSomething

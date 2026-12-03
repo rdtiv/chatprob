@@ -4,7 +4,7 @@ import CoachMark from './CoachMark';
 import { tokenizeForDisplay, isPartialChunk } from '../lib/tokenizer';
 import { sampledLogprob, findForkIndex, completionStats, formatPerplexity, confidenceColor, confidenceParts, confidenceBand } from '../lib/completionStats';
 import { rateFor, turnCost, formatUsd } from '../lib/openaiRates';
-import { formatTokenSummary, formatUserTokenLine, offeredTools } from '../lib/usage';
+import { formatTokenSummary, formatUserTokenLine, offeredTools, predictUserTokenLine } from '../lib/usage';
 import { knowledgeCutoff } from '../lib/modelFacts';
 import { mentionsWeather } from '../lib/cutoffRelevance';
 import { COACH_TEXT_TABS } from '../lib/coachCopy';
@@ -62,7 +62,7 @@ const tokenHeatStyle = (tokenData) => {
   return { '--conf-rgb': parts.rgb, '--conf-rgb-dark': parts.rgbDark, '--conf-a': parts.alpha, '--conf-on': 1 };
 };
 
-function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance, sessionBilled, replayedIn, addedIn, tabsLocked = false, tokenizer, forgotten = false, showCutoffDetail = false, cutoffPrompt = null, promptIn = null, toolsOffered = false, replayedPromptIn = null, lastReplyTokens = null, previousToolsOffered = false }) {
+function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance, sessionBilled, replayedIn, addedIn, tabsLocked = false, tokenizer, forgotten = false, showCutoffDetail = false, cutoffPrompt = null, promptIn = null, toolsOffered = false, replayedPromptIn = null, lastReplyTokens = null, previousToolsOffered = false, awaitingReply = false }) {
   const { role, completions, activeIndex = 0, content } = message;
   const isStreaming = !!message.isStreaming;
   const [hoveredToken, setHoveredToken] = useState(null);
@@ -256,6 +256,12 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
           </div>
         );
       }
+      // Before the tokenizer has loaded, a user message is set in the same
+      // type as its token chunks, so the bubble does not reflow when they
+      // arrive.
+      if (role === 'user') {
+        return <div className="message-text"><span className="user-token-plain">{content}</span></div>;
+      }
       return <div className="message-text">{content}</div>;
     }
 
@@ -332,7 +338,16 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
   };
   
   return (
-    <div className={`message ${role}-message${forgotten ? ' is-forgotten' : ''}`} ref={rootRef} aria-busy={isStreaming ? 'true' : undefined}>
+    <div
+      className={`message ${role}-message${forgotten ? ' is-forgotten' : ''}`}
+      ref={rootRef}
+      aria-busy={isStreaming ? 'true' : undefined}
+      // For the scroll follow: a later question is where its turn starts, and
+      // the newest reply is where the page is growing. The first question
+      // sits under the example title, which is that turn's anchor instead.
+      data-follow-anchor={role === 'user' && messageIndex > 0 ? '' : undefined}
+      data-follow-edge={role === 'assistant' ? '' : undefined}
+    >
       <div className="message-inner">
         <div className="message-front">
           <div className="message-header">
@@ -487,7 +502,7 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
               {content ? 'This partial reply is not part of the conversation.' : 'No reply arrived.'}
             </div>
           )}
-          {(message.timing || message.usage || (role === 'user' && userChunks)) && (
+          {(message.timing || message.usage || role === 'user') && (
             <div className="message-meta">
               {message.timing && (
                 <span
@@ -511,23 +526,33 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
                   </button>
                 </span>
               )}
-              {role === 'user' && userChunks && (() => {
-                const line = formatUserTokenLine({
-                  messageTokens: userChunks.length,
+              {role === 'user' && (() => {
+                // The count line keeps its room from the first paint: an
+                // empty line until the tokenizer has loaded, and, while the
+                // reply is on its way, a hidden line the size of the billed
+                // count that will replace "≈ N tokens". Nothing under the
+                // bubble moves when either arrives.
+                const details = {
+                  messageTokens: userChunks ? userChunks.length : null,
                   promptTokens: promptIn,
                   replayedTokens: replayedPromptIn,
                   lastReplyTokens,
                   toolsOffered,
                   previousToolsOffered,
-                });
+                };
+                const line = userChunks ? formatUserTokenLine(details) : null;
+                const sized = awaitingReply && !Number.isFinite(promptIn)
+                  ? predictUserTokenLine({ ...details, text: content })
+                  : null;
                 const title = !Number.isFinite(promptIn)
                   ? 'Counted with the same tokenizer the model family uses. The reply\'s \'new\' number runs a little higher — the chat wrapper rides along with every turn.'
                   : toolsOffered
                     ? 'Each term is billed tokens except this message and last reply, which are the tokenizer cut of those bodies. The remainder is wrappers — and the tool schema, when it first rides along. They add up to the input tokens the API billed.'
                     : 'Each term is billed tokens except this message and last reply, which are the tokenizer cut of those bodies. The remainder is the system prompt and the chat wrapper. They add up to the input tokens the API billed.';
                 return (
-                  <span className="token-usage" title={title}>
-                    {line}
+                  <span className="token-usage user-token-line" title={line ? title : undefined}>
+                    <span>{line || '\u00a0'}</span>
+                    {sized && <span className="user-token-line-sizer" aria-hidden="true">{sized}</span>}
                   </span>
                 );
               })()}
