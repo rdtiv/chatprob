@@ -1,4 +1,5 @@
 import { Fragment, forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { FollowProvider, FollowTail, useStreamFollow } from './useStreamFollow';
 import { CODE_DATASETS, getDataset } from '../lib/codeDatasets';
 import {
   MAX_TURNS,
@@ -113,6 +114,20 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
 
   const dataset = session.datasetId ? getDataset(session.datasetId) : null;
   const loading = session.status === 'loading';
+
+  // Scrolling goes through the shared follow (lib/scrollFollow.js): a new
+  // question is anchored under the header, each stage heading is brought up
+  // as its stage outgrows the view, and the reader is never pulled back.
+  const rootRef = useRef(null);
+  const errorRef = useRef(null);
+  const pageFollow = useStreamFollow(rootRef, { live: loading });
+  const { reveal: followReveal, show: followShow } = pageFollow;
+
+  // A request that failed outright takes its turn off the page and leaves
+  // only this line, so make sure the line is where the reader is looking.
+  useEffect(() => {
+    if (error) followShow(errorRef.current);
+  }, [error, followShow]);
   const atLimit = isThreadAtLimit(session.turns);
   const cachedTable = dataset ? tableCache[dataset.id] : null;
 
@@ -164,15 +179,13 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
         }
       }
       requestAnimationFrame(() => {
-        const el = document.getElementById('code-table-card');
-        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        followReveal(document.getElementById('code-table-card'), 'start');
       });
       return;
     }
     if (turnIndex === null) return;
-    const el = document.getElementById(`code-turn-${turnIndex}-${stageId}`);
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [dataset, loadFullTable, tableCache]);
+    followReveal(document.getElementById(`code-turn-${turnIndex}-${stageId}`), 'start');
+  }, [dataset, loadFullTable, tableCache, followReveal]);
 
   const reset = useCallback(() => {
     const next = resetToPicker(abortRef.current);
@@ -226,15 +239,16 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
       setDraft(prefill);
     }
     requestAnimationFrame(() => {
-      askSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      followReveal(askSectionRef.current, 'nearest');
       const el = askInputRef.current;
       if (el) {
-        el.focus();
+        // The follow has already placed the box; focusing must not move it.
+        el.focus({ preventScroll: true });
         const len = el.value.length;
         el.setSelectionRange?.(len, len);
       }
     });
-  }, []);
+  }, [followReveal]);
 
   const [allowStart] = useState(() => createStartGuard());
   const ask = async (overrideMessage = null) => {
@@ -362,6 +376,8 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
   ) : (
     <section
       ref={askSectionRef}
+      // Once a run has settled, this card is the newest thing on the page.
+      data-follow-edge={session.turns.length > 0 && !loading ? '' : undefined}
       className={hasSettledTurn ? 'decision-card code-step4-card' : 'code-ask-wrap'}
       aria-label={hasSettledTurn ? `Stage 4: ${STAGE_TITLES.yourTurn}` : 'Ask a question'}
     >
@@ -441,6 +457,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
 
   return (
     <div
+      ref={rootRef}
       className="decision-workbench code-workbench"
       id="mode-panel-code"
       role="tabpanel"
@@ -448,6 +465,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
       hidden={hidden}
       aria-busy={loading}
     >
+      <FollowProvider value={pageFollow.api}>
       {session.phase === 'picker' || !dataset ? (
         <>
           <LabIntro labId="analyze" />
@@ -553,7 +571,9 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
             const stage2Time = turn.timing?.sandboxMs ?? turn.sandboxMs;
             const rowsUsed = turn.rowCount ?? dataset.rowCount;
             return (
-              <article className="code-turn" key={`${turn.user}-${index}`}>
+              // For the scroll follow: a turn starts at "You asked", grows at
+              // its own end while it runs, and has a heading per stage.
+              <article className="code-turn" key={`${turn.user}-${index}`} data-follow-anchor="" data-follow-edge="">
                 <div className="code-ask-head">
                   <h3 className="code-ask-label">You asked</h3>
                   {!turn.live && !loading && !atLimit && (
@@ -571,6 +591,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                 {(code || (turn.live && turn.livePhase === 'code')) && (
                   <section
                     id={`code-turn-${index}-step-1`}
+                    data-follow-stage=""
                     className="code-step"
                     aria-label={`Stage 1: ${STAGE_TITLES.code}`}
                   >
@@ -599,6 +620,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                 {turn.live && turn.livePhase === 'running' && (
                   <section
                     id={`code-turn-${index}-step-2`}
+                    data-follow-stage=""
                     className="code-step"
                     aria-label={`Stage 2: ${STAGE_TITLES.run}`}
                   >
@@ -615,6 +637,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                 {hasSandboxOutput && (
                   <section
                     id={`code-turn-${index}-step-2`}
+                    data-follow-stage=""
                     className="decision-card code-sandbox-card"
                     aria-label={`Stage 2: ${STAGE_TITLES.run}`}
                   >
@@ -639,6 +662,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                 {turn.error && turn.errorKind === 'sandbox' && (
                   <section
                     id={`code-turn-${index}-step-2`}
+                    data-follow-stage=""
                     className="code-teaching"
                     aria-label={`Stage 2: ${STAGE_TITLES.run}`}
                   >
@@ -656,6 +680,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                 {turn.markdown && (turn.live || turn.markdownSource) && (
                   <section
                     id={`code-turn-${index}-step-3`}
+                    data-follow-stage=""
                     className="decision-card code-narrative-card"
                     aria-label={`Stage 3: ${STAGE_TITLES.explain}`}
                   >
@@ -736,11 +761,13 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
           {session.turns.length > 0 && askSection}
 
           {error && (
-            <p className="decision-error" role="alert">{error}</p>
+            <p ref={errorRef} className="decision-error" role="alert">{error}</p>
           )}
         </div>
       )}
       <NextLab labId="analyze" onOpenLab={onOpenLab} onHome={onHome} />
+      <FollowTail {...pageFollow.tail} />
+      </FollowProvider>
     </div>
   );
 });
