@@ -244,6 +244,8 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 12px;
+  /* Room above and below when it is scrolled into view on opening. */
+  scroll-margin: 16px 0;
 }
 
 .lab-exact .request-echo-panel,
