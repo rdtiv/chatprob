@@ -10,5 +10,5 @@ export const config = {
 };
 
 export default async function handler(req, res) {
-  sendCallResponse(res, await sharedCallApi().handleWeather(toCallRequest(req)));
+  sendCallResponse(res, await sharedCallApi().handleWeather(toCallRequest(req, res)));
 }

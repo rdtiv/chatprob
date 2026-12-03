@@ -10,15 +10,13 @@ import ExactRequest from './lab/ExactRequest';
 import ChangeSomething from './lab/ChangeSomething';
 import NextLab from './lab/NextLab';
 import { createStartGuard } from '../lib/startGuard';
-import { RUN_LABELS } from '../lib/coachCopy';
+import { RUN_LABELS, queryForMode } from '../lib/coachCopy';
 import {
   CALL_APIS,
   CALL_EXAMPLES,
   CALL_VALUE_MAX,
   JSON_NOTE,
   MADE_UP_NOTE,
-  RAW_HIDE_LABEL,
-  RAW_LABEL,
   WAITING_LINE,
   addResponse,
   callChanges,
@@ -32,6 +30,7 @@ import {
   matchedNote,
   noResponse,
   prettyRaw,
+  rawLabels,
   readResponse,
   requestParts,
   responseKind,
@@ -54,6 +53,7 @@ function RawData({ response }) {
   const panelId = useId();
   const rootRef = useRef(null);
   const { reveal } = useFollow();
+  const labels = rawLabels(response);
 
   useEffect(() => {
     if (open) reveal(rootRef.current, 'nearest');
@@ -68,7 +68,7 @@ function RawData({ response }) {
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((value) => !value)}
       >
-        {open ? RAW_HIDE_LABEL : RAW_LABEL}
+        {open ? labels.hide : labels.show}
       </button>
       {open && (
         <div id={panelId} className="call-raw-panel">
@@ -388,12 +388,15 @@ const CallWorkbench = forwardRef(function CallWorkbench({ hidden = false, onDirt
             </ol>
           )}
 
-          {finished && (
+          {/* No chips after a failed lookup either: the thing to do is send
+              it again, and the button above says so. A chip that opens
+              another lab is a real link (components/lab/ChangeSomething.js). */}
+          {finished && !failed && (
             <ChangeSomething
               chips={callChanges(example, run).map((change) => ({
                 id: change.id,
                 label: change.label,
-                link: Boolean(change.lab),
+                href: change.lab ? `/?mode=${queryForMode(change.lab)}` : null,
                 onClick: () => applyChange(change),
               }))}
               disabled={loading}

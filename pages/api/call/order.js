@@ -10,5 +10,5 @@ export const config = {
 };
 
 export default async function handler(req, res) {
-  sendCallResponse(res, await sharedCallApi().handleOrder(toCallRequest(req)));
+  sendCallResponse(res, await sharedCallApi().handleOrder(toCallRequest(req, res)));
 }
