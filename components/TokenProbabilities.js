@@ -84,7 +84,7 @@ export default function TokenProbabilities({
   return (
     <div
       ref={cardRef}
-      className={`token-probabilities-card glass glass--refract ${isSheet ? 'is-sheet' : 'is-popover'}${entered ? ' is-in' : ''}`}
+      className={`token-probabilities-card ${isSheet ? 'is-sheet' : 'is-popover'}${entered ? ' is-in' : ''}`}
       role="dialog"
       aria-label="What else the model considered"
       onMouseEnter={onMouseEnter}

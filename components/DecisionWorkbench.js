@@ -487,7 +487,7 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
           <div className="decision-run">
             <button
               type="button"
-              className="decision-run-button glass-chip"
+              className="decision-run-button"
               onClick={run}
               disabled={session.status === 'loading'}
             >

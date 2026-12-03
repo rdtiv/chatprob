@@ -57,7 +57,7 @@ export default function CodeFence({ source, writing = false, status = '' }) {
         {status ? <span className="code-fence-status">{status}</span> : null}
         <button
           type="button"
-          className="code-fence-copy glass-chip"
+          className="code-fence-copy"
           disabled={writing || !source}
           aria-label={writing ? 'Copy TypeScript when the function is finished' : 'Copy TypeScript'}
           onClick={copy}
