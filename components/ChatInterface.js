@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo, useId } from 'react';
+import Head from 'next/head';
+import { useRouter } from 'next/router';
 import Message from './Message';
 import CoachMark from './CoachMark';
 import ConversationExplainer, { CostFooter } from './ConversationExplainer';
@@ -165,21 +167,7 @@ export default function ChatInterface() {
     };
 
     const initial = readModeFromLocation();
-    if (initial !== 'home') {
-      setMode(initial);
-      // An old link (?mode=evaluate) still opens its lab; the address bar is
-      // rewritten to the lab's current name.
-      try {
-        const url = new URL(window.location.href);
-        const canonical = queryForMode(initial);
-        if (canonical && url.searchParams.get('mode') !== canonical) {
-          url.searchParams.set('mode', canonical);
-          window.history.replaceState({ ...(window.history.state || {}) }, '', `${url.pathname}${url.search}${url.hash}`);
-        }
-      } catch {
-        // ignore history errors
-      }
-    }
+    if (initial !== 'home') setMode(initial);
 
     const onPopState = () => {
       const next = readModeFromLocation();
@@ -195,9 +183,28 @@ export default function ChatInterface() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // An old link (?mode=evaluate) still opens its lab; the address bar is
+  // rewritten to the lab's current name. Next re-applies the URL it loaded
+  // with while it hydrates, so this waits for the router to be ready and goes
+  // through it.
+  const router = useRouter();
+  const routerReady = router.isReady;
+  const canonicalizedRef = useRef(false);
   useEffect(() => {
-    document.title = labDocumentTitle(mode);
-  }, [mode]);
+    if (!routerReady || canonicalizedRef.current) return;
+    canonicalizedRef.current = true;
+    try {
+      const url = new URL(window.location.href);
+      const param = url.searchParams.get('mode');
+      const canonical = queryForMode(modeFromQuery(param));
+      if (canonical && param !== canonical) {
+        url.searchParams.set('mode', canonical);
+        router.replace(`${url.pathname}${url.search}${url.hash}`, undefined, { shallow: true, scroll: false });
+      }
+    } catch {
+      // ignore history errors
+    }
+  }, [routerReady, router]);
 
   const scrollToBottom = (behavior = 'smooth') => {
     messagesEndRef.current?.scrollIntoView({ behavior });
@@ -956,6 +963,9 @@ export default function ChatInterface() {
 
   return (
     <SamplingProvider value={samplingValue}>
+    <Head>
+      <title>{labDocumentTitle(mode)}</title>
+    </Head>
     <div className="app-shell">
       <div className="chat-container">
         <header className={`chat-header${mode === 'home' ? ' is-home' : ''}`}>
