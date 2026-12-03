@@ -15,6 +15,8 @@ export default function TokenProbabilities({
   onDismiss,
   onMouseEnter,
   onMouseLeave,
+  onPointerDown,
+  onFocus,
 }) {
   const cardRef = useRef(null);
   const isSheet = useSheetMode();
@@ -89,6 +91,8 @@ export default function TokenProbabilities({
       aria-label="What else the model considered"
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
+      onPointerDown={onPointerDown}
+      onFocus={onFocus}
     >
       <div className="token-probabilities-header">
         <h3 className="token-probabilities-title">What it considered</h3>

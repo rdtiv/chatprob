@@ -89,9 +89,13 @@
   color: var(--ink);
 }
 
+.lab-strip-cell.is-catch {
+  background: var(--accent-2-soft);
+}
+
 .lab-strip-cell.is-catch dt {
   font-weight: 500;
-  color: var(--accent-text);
+  color: var(--accent-2-text);
 }
 
 /* An example is open: the eyebrow and the catch, one line each. */
@@ -109,7 +113,7 @@
 
 .lab-catch-term {
   font-weight: 500;
-  color: var(--accent-text);
+  color: var(--accent-2-text);
 }
 
 /* --- Example cards --------------------------------------------------------- */

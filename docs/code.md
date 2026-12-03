@@ -1,6 +1,6 @@
 # Analyze
 
-Lab 5 of 6. Open it at `/?mode=analyze`. Older links that say `code` open the same lab.
+Lab 6 of 6. Open it at `/?mode=analyze`. Older links that say `code` open the same lab.
 
 A language model is poor at arithmetic over many rows. It is good at writing a small program that does the arithmetic. In this lab you ask a question about a saved table, the model writes code, our server runs the code on every row, and the model then explains the result.
 
@@ -39,8 +39,6 @@ When the model does write a number that is in neither the JSON nor your question
 | Weather we already stored | `weatherHistory` | 90 | What was the weather lately — and what is it right now? |
 
 Every row is made up. The last table is saved Denver weather, so "what is it right now?" is a question the table cannot answer, and a good write-up says so.
-
-Next: [Agent](agent.md), lab 6 of 6, the tool call from lab 3 repeated until the task is done.
 
 ## For maintainers
 

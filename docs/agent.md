@@ -1,6 +1,6 @@
 # Agent
 
-Lab 6 of 6. Open it at `/?mode=agent`.
+Lab 5 of 6. Open it at `/?mode=agent`.
 
 An agent is the tool call from lab 3, repeated. The model asks for a tool, our server runs it, the result goes back to the model, and the model decides what to ask for next. That goes on until the model can answer or our server stops it. Each trip around is called a step.
 
@@ -29,10 +29,12 @@ The other examples: **Is weather still holding Beacon's order?** mixes made-up r
 
 ## What to notice
 
-- **The model picks the steps.** In lab 5 the stages were fixed by our server. Here the model chooses which tool to ask for next, and two runs of one goal can take different paths.
+- **The model picks the steps.** Unlike a fixed pipeline, the model chooses which tool to ask for next, and two runs of one goal can take different paths.
 - **The conversation grows.** Each step sends everything gathered so far, so later steps cost more input tokens than earlier ones.
 - **The step limit is enforced by our server.** It is not a polite request in the prompt. At the limit, our server sends one last request that does not allow tool calls.
 - **Correct facts can still lead to a wrong answer.** A tool returns what it was asked for. The model chooses what to ask and how to read the result. The weather tool shows this: the weather service matches place names loosely, so a wrong or vague name gets real weather for somewhere else. When that happens, the step's card adds an **Asked for** row and a note naming the place that answered, and the tool result tells the model the same.
+
+Next: [Analyze](code.md), lab 6 of 6, where no fixed tool fits and the model writes a small program on the fly.
 
 ## For maintainers
 
@@ -41,7 +43,7 @@ The other examples: **Is weather still holding Beacon's order?** mixes made-up r
 - **What the page sends.** The goal, up to 2,000 characters, and a step limit. A body that carries its own `tools` is refused with status `400`: the tool list belongs to our server.
 - **Limits.** The step limit is held between 1 and 6, and the page offers 2, 4 and 6. Each step runs at most four tool calls. At the limit, the last request is sent with `tool_choice: "none"`.
 - **The loop.** `lib/agentRun.js`. It also holds `AGENT_SYSTEM_PROMPT`, the standing instructions sent with every goal: check facts with tools, wait for an earlier result when a later tool needs it, and treat live weather as a reading of right now only.
-- **The tools.** `lib/agentTools.js` holds the six descriptions and the code behind them. `calculate` reads arithmetic with its own small parser and never runs text as code. A `get_weather` result carries `requested_location` (what the model asked for), `observed` (a reminder that the reading is for right now), and `match_warning` when a different place answered.
+- **The tools.** `lib/agentTools.js` holds the six descriptions and the code behind them. `calculate` reads arithmetic with its own small parser and never runs text as code. A `get_weather` result carries `local_time` and `last_updated` from the weather service, plus `requested_location` (what the model asked for), `observed` (a reminder that the reading is for right now), and `match_warning` when a different place answered.
 - **The records.** `lib/agentData.js`. Every account, order and policy is made up. Only the weather is real.
 - **Examples.** `lib/agentScenarios.js`: the four goals and the step-limit chips.
 - **Screen.** `components/AgentWorkbench.js`.

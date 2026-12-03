@@ -16,6 +16,7 @@ import {
   CALL_EXAMPLES,
   CALL_VALUE_MAX,
   JSON_NOTE,
+  LIVE_WEATHER_NOTE,
   MADE_UP_NOTE,
   WAITING_LINE,
   addResponse,
@@ -121,6 +122,7 @@ function ResponsePane({ api, value, response, title, waiting, sending, paired = 
             ))}
           </dl>
           {matched && <p className="call-aside">{matched}</p>}
+          {api === 'weather' && <p className="call-aside">{LIVE_WEATHER_NOTE}</p>}
           {api === 'order' && <p className="call-aside">{MADE_UP_NOTE}</p>}
         </>
       )}

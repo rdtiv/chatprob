@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo, useId, memo, Fragment } from 'react';
+import { useState, useRef, useEffect, useMemo, useId, useCallback, memo, Fragment } from 'react';
 import TokenProbabilities from './TokenProbabilities';
 import CoachMark from './CoachMark';
 import ToolRound from './ToolCards';
@@ -68,6 +68,7 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
   const [cutoffOverride, setCutoffOverride] = useState(null);
   const [tabWhyOpen, setTabWhyOpen] = useState(false);
   const hoverTimeoutRef = useRef(null);
+  const closeTimeoutRef = useRef(null);
   const hoverGenerationRef = useRef(0);
   const activeTokenElRef = useRef(null);
   const rootRef = useRef(null);
@@ -107,25 +108,36 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
     if (coach?.step === 1) onCoachAdvance?.();
   };
 
-  const clearHoverTimer = () => {
+  const clearHoverTimer = useCallback(() => {
     if (hoverTimeoutRef.current) {
       clearTimeout(hoverTimeoutRef.current);
       hoverTimeoutRef.current = null;
     }
-  };
+  }, []);
 
-  const invalidateHoverTimer = () => {
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
+    }
+  }, []);
+
+  const invalidateHoverTimer = useCallback(() => {
     hoverGenerationRef.current += 1;
     clearHoverTimer();
-  };
+  }, [clearHoverTimer]);
 
-  useEffect(() => () => clearHoverTimer(), []);
+  useEffect(() => () => {
+    clearHoverTimer();
+    clearCloseTimer();
+  }, [clearHoverTimer, clearCloseTimer]);
 
-  const closeCard = () => {
+  const closeCard = useCallback(() => {
     invalidateHoverTimer();
+    clearCloseTimer();
     setPinned(false);
     setHoveredToken(null);
-  };
+  }, [invalidateHoverTimer, clearCloseTimer]);
 
   useEffect(() => {
     if (!hoveredToken) return undefined;
@@ -143,7 +155,7 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
     };
     document.addEventListener('pointerdown', onDocPointerDown);
     return () => document.removeEventListener('pointerdown', onDocPointerDown);
-  }, [hoveredToken]);
+  }, [hoveredToken, closeCard]);
 
   useEffect(() => {
     if (!hoveredToken) return undefined;
@@ -154,21 +166,26 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [hoveredToken]);
+  }, [hoveredToken, closeCard]);
 
   const handleTokenMouseEnter = (token, index, event) => {
+    clearCloseTimer();
     if (pinned) return;
+    if (hoveredToken?.index === index) return;
     clearHoverTimer();
     markHoverUsed();
     const el = event.currentTarget;
+    const x = event.clientX;
+    const y = event.clientY;
+    const delay = hoveredToken ? 220 : 100;
     const generation = hoverGenerationRef.current + 1;
     hoverGenerationRef.current = generation;
     hoverTimeoutRef.current = setTimeout(() => {
       if (generation !== hoverGenerationRef.current) return;
       activeTokenElRef.current = el;
       setHoveredToken({ token, index });
-      setMousePosition({ x: event.clientX, y: event.clientY });
-    }, 100);
+      setMousePosition({ x, y });
+    }, delay);
   };
 
   const handleTokenClick = (token, index, event) => {
@@ -176,6 +193,7 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
     activeTokenElRef.current = event.currentTarget;
     markHoverUsed();
     invalidateHoverTimer();
+    clearCloseTimer();
     if (pinned && hoveredToken?.index === index) {
       closeCard();
       return;
@@ -188,16 +206,38 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
     setHoveredToken({ token, index });
     setMousePosition(point);
   };
-  
+
+  // Give the pointer a brief grace window to cross from the token into the
+  // card below it without dismissing the card before the cursor arrives.
   const handleTokenMouseLeave = () => {
     invalidateHoverTimer();
     if (pinned) return;
-    setHoveredToken(null);
+    clearCloseTimer();
+    closeTimeoutRef.current = setTimeout(() => {
+      closeTimeoutRef.current = null;
+      setHoveredToken(null);
+    }, 220);
+  };
+
+  // Entering the card cancels any pending close AND any pending switch from a
+  // neighbouring token brushed on the way down.
+  const handleCardMouseEnter = () => {
+    clearCloseTimer();
+    invalidateHoverTimer();
+  };
+
+  // Interacting with the toggles or sliders inside the card pins it open so
+  // dragging a slider past the card edge never closes it mid-drag.
+  const handleCardPointerDown = () => {
+    clearCloseTimer();
+    invalidateHoverTimer();
+    setPinned(true);
   };
 
   const handleSelect = (index) => {
     if (tabsLocked || index === safeIndex) return;
     invalidateHoverTimer();
+    clearCloseTimer();
     setPinned(false);
     setHoveredToken(null);
     onSelect?.(messageIndex, index);
@@ -558,8 +598,10 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
             forkNote={forkIndex >= 0 && hoveredToken.index === forkIndex ? forkNoteCopy : null}
             alternativesUnavailable={Boolean(completions?.[safeIndex]?.alternativesPruned)}
             onDismiss={closeCard}
-            onMouseEnter={() => clearTimeout(hoverTimeoutRef.current)}
+            onMouseEnter={handleCardMouseEnter}
             onMouseLeave={handleTokenMouseLeave}
+            onPointerDown={handleCardPointerDown}
+            onFocus={handleCardPointerDown}
           />
         );
       })()}

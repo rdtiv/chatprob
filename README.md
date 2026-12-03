@@ -16,8 +16,8 @@ Each lab adds one idea to the lab before it, so they are numbered. Start at 1 if
 | 2 | Generate | A language model (LLM) | Words | Likely ≠ true |
 | 3 | Tools | A language model + an API | A request | Asking ≠ doing |
 | 4 | Decide | A decision model | Scores | A score ≠ a decision |
-| 5 | Analyze | A language model + a code runner | Code | Right numbers ≠ right story |
-| 6 | Agent | A language model + tools, in a loop | A finished task | Tools ≠ judgment |
+| 5 | Agent | A language model + tools, in a loop | A finished task | Tools ≠ judgment |
+| 6 | Analyze | A language model + a code runner | Code | Right numbers ≠ right story |
 
 "The catch" is the one thing each lab wants you to leave knowing. In Generate, for example, a green word means the wording was expected. It does not mean the claim is correct.
 
@@ -30,8 +30,8 @@ Every lab has the same parts: a one-sentence lesson, four examples to pick from,
 - [Inside ChatProb](docs/inside-chatprob.md): the long version of Generate, a guided walk in one sitting from word-pieces to cost.
 - [Tools](docs/tools.md): the model writes a request and our server runs it.
 - [Decide](docs/decision.md): a model that scores options and writes nothing.
-- [Analyze](docs/code.md): the model writes a small program and our server runs it on a saved table.
 - [Agent](docs/agent.md): the tool call from Tools, repeated until the task is done.
+- [Analyze](docs/code.md): the model writes a small program and our server runs it on a saved table.
 - [Glossary](docs/glossary.md): every term in plain words.
 
 ### What it looks like
@@ -63,10 +63,10 @@ Put the keys in a file named `.env.local` in the project folder, one `NAME=value
 
 | Name | Needed for | Without it |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | Generate, Tools, Analyze, Agent | Those four answer with an error that names the missing key. |
+| `OPENAI_API_KEY` | Generate, Tools, Agent, Analyze | Those four answer with an error that names the missing key. |
 | `AI_GATEWAY_API_KEY` | Decide | **Score it** shows a setup message. On Vercel, the project's own gateway sign-in (OIDC) works instead when it is enabled. |
 | `WEATHER_API_KEY` | Live weather in Call, Tools and Agent. It is a key for [WeatherAPI.com](https://www.weatherapi.com). | The weather lookup answers with status 503 and says the key is missing. The order lookup in Call still works. |
-| `OPENAI_MODEL` | Optional. The model for Generate, Tools, Analyze and Agent. | `gpt-4o-mini` is used. |
+| `OPENAI_MODEL` | Optional. The model for Generate, Tools, Agent and Analyze. | `gpt-4o-mini` is used. |
 | `OPENAI_BASE_URL` | Optional. A different address for the OpenAI API. | The OpenAI default is used. |
 
 Generate needs a model that returns the odds for each token and several replies to one request. `gpt-4o-mini` does both, which is why it is the default.
@@ -82,8 +82,8 @@ There is one page. The address chooses what it shows.
 | `/?mode=generate` | Lab 2, Generate |
 | `/?mode=tools` | Lab 3, Tools |
 | `/?mode=decide` | Lab 4, Decide |
-| `/?mode=analyze` | Lab 5, Analyze |
-| `/?mode=agent` | Lab 6, Agent |
+| `/?mode=agent` | Lab 5, Agent |
+| `/?mode=analyze` | Lab 6, Analyze |
 
 Older names still open the right lab and are rewritten in the address bar: `api`, `llm`, `tool`, `evaluate`, `decision`, `code`. A name the page does not know shows the front door.
 
@@ -148,8 +148,8 @@ Around those parts, each lab has a workbench that holds its own screen:
 | Generate | `components/ChatInterface.js`, `components/Message.js` | `lib/generateExamples.js`, `lib/contextWindow.js`, `lib/usage.js` |
 | Tools | `components/ToolsWorkbench.js` | `lib/toolsLab.js`, `lib/chatTurn.js` |
 | Decide | `components/DecisionWorkbench.js` | `lib/decisionScenarios.js`, `lib/decisionPlayground.js` |
-| Analyze | `components/CodeWorkbench.js` | `lib/codeDatasets.js`, `lib/codeRun.js`, `lib/codeSandbox.js` |
 | Agent | `components/AgentWorkbench.js` | `lib/agentScenarios.js`, `lib/agentRun.js`, `lib/agentTools.js` |
+| Analyze | `components/CodeWorkbench.js` | `lib/codeDatasets.js`, `lib/codeRun.js`, `lib/codeSandbox.js` |
 
 `components/ChatInterface.js` is also the shell: it draws the header, reads `?mode=` and shows one workbench at a time. `components/LandingOverview.js` is the front door.
 
@@ -160,7 +160,7 @@ To add a lab: add it to the lab list, write its workbench from the shared parts,
 - **Tokens.** Every color, font, size, corner radius and timing is a named value (a design token) in `styles/tokens.css`. No other stylesheet writes a color by hand. Dark mode is the same tokens with other values, chosen by the reader's system setting.
 - **Type scale.** Six sizes: 13, 15, 16, 20, 28 and 40 pixels (`--fs-xs` to `--fs-2xl`), plus one display size for the front-door headline that grows with the window from 40 to 52 pixels. **No readable text is set below 13 pixels.**
 - **Fonts.** Newsreader for headings, Geist Sans for text, Geist Mono for requests, data and code. They are loaded in `pages/_app.js`.
-- **Palette.** Warm paper (`#F5F3EC`), near-black ink (`#1F1E1B`) and one rust accent (`#B4532E`). Green, yellow and red are kept for the token colors in Generate and Tools.
+- **Palette.** Editorial paper (`#F6F6F2`), deep navy ink (`#161C29`), cobalt (`#2454A6`) for actions and selection, and warm amber (`#C4731B`) for catches and callouts. Green, yellow and red are kept for the token colors in Generate and Tools.
 - **Stylesheets.** `styles/globals.css` imports the rest in a fixed order: tokens, base, shell, then one file per area (`lab.css`, `call.css`, `tools.css`, `decision.css`, `code.css`, `agent.css`, `home.css` and the Generate files).
 
 ## Link preview and icons
