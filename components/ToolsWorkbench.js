@@ -28,7 +28,11 @@ import {
   closeRun,
   failRun,
   getToolsExample,
+  STANDING_INSTRUCTION_LINE,
+  toldCaption,
   lookupBadge,
+  lookupCaption,
+  lookupDurationMs,
   lookupNote,
   lookupStatus,
   modelAsked,
@@ -312,9 +316,7 @@ const ToolsWorkbench = forwardRef(function ToolsWorkbench({ hidden = false, onDi
               {stages.told !== 'waiting' && (
                 <Stage number={1} id="told" state={stages.told} card>
                   <p className="code-step-caption">
-                    {run.tool
-                      ? 'Two things went to the model in one request: your question, and a description of one tool it may ask for.'
-                      : 'One thing went to the model: your question. No tool was described.'}
+                    {toldCaption(stages.told, run.tool)}
                   </p>
                   <p className="tools-quote">{run.question}</p>
                   {run.tool && <ToolFacts />}
@@ -322,7 +324,7 @@ const ToolsWorkbench = forwardRef(function ToolsWorkbench({ hidden = false, onDi
                     {run.tool
                       ? 'The description is only text. The model cannot run the tool, and it cannot reach the weather API. '
                       : ''}
-                    Our server also adds one standing instruction: vary the wording and keep replies short. The exact text is under “See the exact request” when the run finishes.
+                    {STANDING_INSTRUCTION_LINE}
                   </p>
                 </Stage>
               )}
@@ -368,13 +370,13 @@ const ToolsWorkbench = forwardRef(function ToolsWorkbench({ hidden = false, onDi
               {stages.runs === 'done' && (
                 <Stage number={3} id="runs" state="done" card>
                   <p className="code-step-caption">
-                    Our server read the request, decided to run it, and made the API call itself. The key for the weather API stays on our server and is never shown.
+                    {lookupCaption(run.toolResults)}
                   </p>
                   <div className="tool-round">
                     {run.toolResults.map((result, index) => (
                       <ToolResultCard
                         key={run.toolCalls[index]?.id ?? index}
-                        result={result}
+                        result={{ ...result, durationMs: lookupDurationMs(result) }}
                         badge={lookupBadge(result)}
                         status={lookupStatus(result)}
                         request={result.request ?? null}
@@ -430,8 +432,8 @@ const ToolsWorkbench = forwardRef(function ToolsWorkbench({ hidden = false, onDi
                 <p className="code-stopped-note" role="status">
                   {STOPPED_LINE}
                   {stages.runs === 'done' || stages.runs === 'halted'
-                    ? ' The model’s request had already been written; no reply was written from it.'
-                    : ' No reply was written.'}
+                    ? ' The model’s request had already been written; no reply came back for it.'
+                    : ' No reply came back.'}
                 </p>
               )}
               {receipt && <Receipt {...receipt} />}
