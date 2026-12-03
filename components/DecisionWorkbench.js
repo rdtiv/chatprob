@@ -59,6 +59,15 @@ function BooleanAxis({ probability }) {
   );
 }
 
+// Plain-English names for the three answer shapes. The API calls them
+// choice, score, and boolean (TypeSafe's own name for boolean is "noul");
+// docs/decision.md keeps those terms for readers who want them.
+const QUESTION_TYPE_LABELS = {
+  choice: 'Pick one',
+  score: 'Rate on a scale',
+  boolean: 'Yes or no',
+};
+
 function QuestionCard({ question, answer, confidence }) {
   const rows = answerRows(question, answer);
   const scoreMax = Array.isArray(question.criteria) ? question.criteria.length - 1 : 0;
@@ -70,7 +79,7 @@ function QuestionCard({ question, answer, confidence }) {
     <article className="decision-card">
       <header className="decision-card-head">
         <h3>{question.label}</h3>
-        <span className="decision-type">{question.type === 'boolean' ? 'boolean · noul' : question.type}</span>
+        <span className="decision-type">{QUESTION_TYPE_LABELS[question.type] || question.type}</span>
       </header>
       <p className="decision-instructions">{question.instructions}</p>
       {answer?.type === 'choice' && (

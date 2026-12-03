@@ -109,7 +109,7 @@ const RESET_ARIA_BY_MODE = {
 };
 
 const SUBBAR_COPY_BY_MODE = {
-  decision: { honesty: 'Scores ≠ answers', caption: 'Score options into calibrated probabilities without generating text.' },
+  decision: { honesty: 'Scores ≠ answers', caption: 'Score options into probabilities without generating text.' },
   code: { honesty: CODE_HONESTY, caption: 'Model writes TypeScript from a 4-row sample; our server runs it on the full table.' },
   agent: { honesty: AGENT_HONESTY, caption: 'Watch a multi-step tool loop unfold live.' },
 };
@@ -267,13 +267,23 @@ export default function ChatInterface() {
   const measureComposer = () => {
     const el = composerRef.current;
     if (!el) return;
+    // The form is `hidden` outside Generate. A hidden textarea reports a
+    // scrollHeight of 0, and pinning that as an inline height clips the
+    // placeholder once the form is shown. Drop the inline height instead and
+    // let the stylesheet's min-height apply until the next visible measure.
+    if (el.offsetParent === null) {
+      el.style.height = '';
+      return;
+    }
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, COMPOSER_MAX_HEIGHT)}px`;
   };
 
+  // Re-measure on a mode change too: the composer only has a real height once
+  // the Generate form is visible.
   useEffect(() => {
     measureComposer();
-  }, [currentMessage]);
+  }, [currentMessage, mode]);
 
   const closeSamplingPanel = useCallback(() => {
     setPanelOpen(false);

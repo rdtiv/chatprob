@@ -76,7 +76,7 @@ So: **the color of a word is the probability the model gave to the word that act
 - **toss-up** — between 35% and 65%. Yellow, with a thin underline so the signal survives without color.
 - **long shot** — below 35%. Red, with a thicker underline. The model picked a word it did not much expect.
 
-Two readings of that rule are wrong, and the app refuses both. First: a red word is not a mistake or confusion. The model rolled a long shot and kept going, and the next words were conditioned on it like any other; chapter 4 shows it was usually still one of the top few candidates. Second, and written into the legend as a flat sentence: **Likely ≠ true.** Green means the wording was expected. It says nothing about whether the claim is correct. A confidently green sentence can be confidently wrong, and the colors cannot tell you which.
+Two readings of that rule are wrong, and the app refuses both. First: a red word is not a mistake or confusion. The model took a less likely path and kept going, and the next words were conditioned on it like any other; chapter 4 shows it was usually still one of the top few candidates. Second, and written into the legend as a flat sentence: **Likely ≠ true.** Green means the wording was expected. It says nothing about whether the claim is correct. A confidently green sentence can be confidently wrong, and the colors cannot tell you which.
 
 One more fact about these colors, stated here so it is never in doubt later: **the color of a settled word never changes.** It was computed from a number the API returned when the reply was written. Nothing you do on the page afterward — no slider, no toggle — recolors a word that has already landed. Chapters 3 and 4 give you controls that change other numbers on the screen, and it will matter that you know this one stays put.
 
@@ -235,7 +235,7 @@ The fork is the draw made visible. Before it, the draw landed the same way three
 
 ### Perplexity
 
-Hover a tab and its tooltip reads something like *Response 2 · picking from ~4 plausible words*. That phrase is the app's plain-language rendering of **[perplexity](glossary.md#perplexity)**: take the mean of the logprobs over every token in the reply, negate it, and exponentiate. The result is, roughly, how many tokens the model was choosing between on an average position. A reply at perplexity 2 was mostly coin-flips between two words; at 8 it was spread across eight. The dot on each tab is the same measurement, inverted — the mean per-token probability — turned into a color, so you can see at a glance which reply was the surest without opening it.
+Hover a tab and its tooltip reads something like *Response 2 · picking from ~4 plausible words*. That phrase is the app's plain-language rendering of **[perplexity](glossary.md#perplexity)**: take the mean of the logprobs over every token in the reply, negate it, and exponentiate. The result is, roughly, how many tokens the model was choosing between on an average position. A reply at perplexity 2 was mostly an even split between two words; at 8 it was spread across eight. The dot on each tab is the same measurement, inverted — the mean per-token probability — turned into a color, so you can see at a glance which reply was the surest without opening it.
 
 (A rare sentinel logprob near `-9999` means "unavailable"; the app excludes it from the mean.)
 

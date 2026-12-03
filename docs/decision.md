@@ -21,7 +21,7 @@ The cards, in order:
 3. **Parts came back.** Inbound mail, not a form. From `ops@customerco.example`, subject “Returned cartons from last week’s shipment,” body about open cartons on the dock. No person and no customer name in that note. Questions: which desk (quality, sales-credit, ops-shipping, unclear), severity, whether this is a repeat return, and whether they want a credit rather than a remake.
 4. **Should we call the tool?** “What’s the weather in Denver right now?” Questions: does a fair answer need a live look, and is the next move memory, the tool, or a refusal.
 
-Choice, score, and boolean are the three shapes. In TypeSafe's API the boolean primitive is called noul. The SDK names it `boolean`. The number is P(true): 0.98 is a strong yes, 0.02 is a strong no, 0.50 is a coin flip. It is not "confidence."
+Choice, score, and boolean are the three shapes. In TypeSafe's API the boolean primitive is called noul. The SDK names it `boolean`. The number is P(true): 0.98 is a strong yes, 0.02 is a strong no, 0.50 is even odds. It is not "confidence."
 
 Choice and score may also carry a separate confidence in `providerMetadata.typesafe.confidence`. That statistic says how peaked the distribution is. The playground does not read it.
 
