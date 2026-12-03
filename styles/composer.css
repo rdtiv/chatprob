@@ -17,8 +17,8 @@
   scrollbar-gutter: stable;
 }
 
-/* The follow-up strip already draws the hairline when it sits above. */
-.chat-container > .prompt-chips + .message-form {
+/* The change strip already draws the hairline when it sits above. */
+.chat-container > .lab-change + .message-form {
   border-top: 0;
 }
 

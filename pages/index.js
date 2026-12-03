@@ -1,12 +1,13 @@
 import Head from 'next/head'
 import ChatInterface from '../components/ChatInterface'
+import { HOME_DOCUMENT_TITLE, homeDescription } from '../lib/coachCopy'
 
 export default function Home() {
   return (
     <div>
       <Head>
-        <title>ChatProb — Four ways modern AI works</title>
-        <meta name="description" content="Four interactive AI labs: Generate token by token, Evaluate a situation, Analyze a table, and run an Agent tool loop." />
+        <title>{HOME_DOCUMENT_TITLE}</title>
+        <meta name="description" content={homeDescription()} />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="alternate icon" href="/favicon.ico" />
       </Head>

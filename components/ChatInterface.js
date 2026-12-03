@@ -1,53 +1,67 @@
 import { useState, useRef, useEffect, useCallback, useMemo, useId } from 'react';
+import Head from 'next/head';
+import { useRouter } from 'next/router';
 import Message from './Message';
 import CoachMark from './CoachMark';
 import ConversationExplainer, { CostFooter } from './ConversationExplainer';
 import PromptStaircase from './PromptStaircase';
-import RequestEcho from './RequestEcho';
+import { RequestEchoBody, RequestEchoNote, hasRequestEcho } from './RequestEcho';
 import SamplingPanel from './SamplingPanel';
 import ForgottenDivider from './ForgottenDivider';
 import { SamplingProvider } from './SamplingContext';
 import { loadTokenizer } from '../lib/tokenizer';
 import { TEMP_DEFAULT, TOP_P_DEFAULT, PENALTY_DEFAULT, BORING_SEED } from '../lib/sampling';
 import { pruneForStorage } from '../lib/persistence';
-import { abortedFields, abortedTurn } from '../lib/abortedTurn';
+import { abortedCompletions, abortedFields, abortedTurn } from '../lib/abortedTurn';
 import { buildOutboundMessages, KEEP_ALL, KEEP_TURNS_DEFAULT } from '../lib/contextWindow';
 import { knowledgeCutoff } from '../lib/modelFacts';
 import { formatTokenSummary, offeredTools, selectedReplyTokens } from '../lib/usage';
 import { needsCutoffNote, mentionsWeather } from '../lib/cutoffRelevance';
 import {
-  AGENT_HONESTY,
   COACH_TEXT_COLOR,
   COACH_TEXT_COST,
   COACH_TEXT_TABS,
-  CODE_HONESTY,
-  MODE_SUBTITLE,
+  LEGEND_BANDS,
+  MODE_CARDS,
+  RUN_LABELS,
+  labCountWord,
+  labDocumentTitle,
+  labFor,
+  labEyebrow,
+  modeFromQuery,
+  queryForMode,
+  resetLabels,
 } from '../lib/coachCopy';
+import {
+  GENERATE_EXAMPLES,
+  exampleForConversation,
+  exampleStartOverride,
+  generateChangeChips,
+  generateChangeNote,
+} from '../lib/generateExamples';
+import { rateFor, turnCost, formatUsd } from '../lib/openaiRates';
+import { formatDurationMs } from '../lib/replyTiming';
+import LabIntro from './lab/LabIntro';
+import ExampleCards from './lab/ExampleCards';
+import LabCrumb from './lab/LabCrumb';
+import ExampleHead from './lab/ExampleHead';
+import Receipt from './lab/Receipt';
+import ExactRequest from './lab/ExactRequest';
+import ChangeSomething from './lab/ChangeSomething';
+import NextLab from './lab/NextLab';
+import LabStepper from './lab/LabStepper';
 import DecisionWorkbench from './DecisionWorkbench';
 import CodeWorkbench from './CodeWorkbench';
 import AgentWorkbench from './AgentWorkbench';
 import LandingOverview from './LandingOverview';
 import BrandMark from './BrandMark';
 
-// There is deliberately no "watch it be confidently wrong" chip. Every version
-// of that demo depends on the model being bad at something, and gpt-4o-mini is
-// well calibrated on exactly the questions that used to work: it corrects the
-// famous myths, solves the classic riddles at 95-100% confidence, and hedges
-// ("this can vary by context") on judgment calls in 18 of 21 replies. What does
-// not depend on model quality is already here — three sample tabs disagreeing
-// on one prompt, the temperature control, forgetting, and the tool round trip.
-const STARTER_PROMPTS = [
-  'The best pizza topping is',
-  'Write two different metaphors for rain.',
-  // The weather prompt is the doorway to tool calling: cold, with tools off,
-  // the model has to admit it cannot know. Controls -> "Let it call a weather
-  // tool" is what turns that into a tool round trip.
-  "What's the weather in Denver right now?",
-];
-
-const MEMORY_PROMPTS = [
-  'My name is Ada. Remember it.',
-];
+// There is deliberately no "watch it be confidently wrong" example. Every
+// version of that demo depends on the model being bad at something, and
+// gpt-4o-mini is well calibrated on exactly the questions that used to work.
+// What does not depend on model quality is in lib/generateExamples.js: three
+// sample tabs disagreeing on one prompt, the temperature control, forgetting,
+// and the tool round trip.
 
 const COMPOSER_MAX_HEIGHT = 132; // keep in sync with .message-input max-height in globals.css
 
@@ -80,36 +94,8 @@ const roundPrompt = (item, which) => {
   return item?.usage?.prompt_tokens ?? null;
 };
 
-const MODE_FROM_QUERY = {
-  generate: 'llm',
-  llm: 'llm',
-  evaluate: 'decision',
-  decision: 'decision',
-  analyze: 'code',
-  code: 'code',
-  agent: 'agent',
-};
-
-const QUERY_FOR_MODE = {
-  home: null,
-  llm: 'generate',
-  decision: 'evaluate',
-  code: 'analyze',
-  agent: 'agent',
-};
-
-const RESET_ARIA_BY_MODE = {
-  llm: ['Reset Generate', 'Confirm reset Generate'],
-  decision: ['Reset Evaluate', 'Confirm reset Evaluate'],
-  code: ['Reset Analyze', 'Confirm reset Analyze'],
-  agent: ['Reset Agent', 'Confirm reset Agent'],
-};
-
-const SUBBAR_COPY_BY_MODE = {
-  decision: { honesty: 'Scores ≠ answers', caption: 'Score options into probabilities without generating text.' },
-  code: { honesty: CODE_HONESTY, caption: 'Model writes TypeScript from a 4-row sample; our server runs it on the full table.' },
-  agent: { honesty: AGENT_HONESTY, caption: 'Watch a multi-step tool loop unfold live.' },
-};
+// Legend swatch classes, keyed by the internal band ids in LEGEND_BANDS.
+const LEGEND_SWATCH = { sure: 'high', unsure: 'mid', 'very-unsure': 'low' };
 
 export default function ChatInterface() {
   const [messages, setMessages] = useState([]);
@@ -133,8 +119,6 @@ export default function ChatInterface() {
   const [codeDirty, setCodeDirty] = useState(false);
   const [agentDirty, setAgentDirty] = useState(false);
   const [agentResetSignal, setAgentResetSignal] = useState(0);
-  // Keyed by follow-up kind ('memory', 'tools'): each one is offered once.
-  const [followupsUsed, setFollowupsUsed] = useState({});
   const [storageReady, setStorageReady] = useState(false);
   const [lessonOpen, setLessonOpen] = useState(false);
   const [tokenizer, setTokenizer] = useState(null);
@@ -177,11 +161,7 @@ export default function ChatInterface() {
   useEffect(() => {
     const readModeFromLocation = () => {
       try {
-        const params = new URLSearchParams(window.location.search);
-        const raw = params.get('mode')?.toLowerCase();
-        if (raw && Object.hasOwn(MODE_FROM_QUERY, raw)) {
-          return MODE_FROM_QUERY[raw];
-        }
+        return modeFromQuery(new URLSearchParams(window.location.search).get('mode'));
       } catch {
         // ignore invalid URL search
       }
@@ -205,17 +185,28 @@ export default function ChatInterface() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // An old link (?mode=evaluate) still opens its lab; the address bar is
+  // rewritten to the lab's current name. Next re-applies the URL it loaded
+  // with while it hydrates, so this waits for the router to be ready and goes
+  // through it.
+  const router = useRouter();
+  const routerReady = router.isReady;
+  const canonicalizedRef = useRef(false);
   useEffect(() => {
-    document.title = mode === 'home'
-      ? 'ChatProb — Four ways modern AI works'
-      : mode === 'decision'
-        ? 'ChatProb — Evaluate'
-        : mode === 'code'
-          ? 'ChatProb — Analyze'
-          : mode === 'agent'
-            ? 'ChatProb — Agent'
-            : 'ChatProb — Generate';
-  }, [mode]);
+    if (!routerReady || canonicalizedRef.current) return;
+    canonicalizedRef.current = true;
+    try {
+      const url = new URL(window.location.href);
+      const param = url.searchParams.get('mode');
+      const canonical = queryForMode(modeFromQuery(param));
+      if (canonical && param !== canonical) {
+        url.searchParams.set('mode', canonical);
+        router.replace(`${url.pathname}${url.search}${url.hash}`, undefined, { shallow: true, scroll: false });
+      }
+    } catch {
+      // ignore history errors
+    }
+  }, [routerReady, router]);
 
   const scrollToBottom = (behavior = 'smooth') => {
     messagesEndRef.current?.scrollIntoView({ behavior });
@@ -378,13 +369,21 @@ export default function ChatInterface() {
   // `override` lets a caller change a sampling value for THIS send in the same
   // handler that schedules the state update — React state is async, so reading
   // `sampling` here would still see the old value.
-  const sendMessage = async (text, source = 'typed', override = null) => {
+  const sendMessage = async (text, source = 'typed', override = null, exampleId = null) => {
     const content = (text ?? currentMessage).trim();
     if (!content || inFlightRef.current) return;
 
     const snapshot = override ? { ...sampling, ...override } : sampling;
     inFlightRef.current = true;
-    const userMessage = { role: 'user', content, timestamp: new Date().toISOString(), source };
+    const userMessage = {
+      role: 'user',
+      content,
+      timestamp: new Date().toISOString(),
+      source,
+      // Only the first message of a conversation remembers which example
+      // card started it; that is what "Example N of 4" reads.
+      ...(exampleId && messages.length === 0 ? { exampleId } : {}),
+    };
     const conversation = [...messages, userMessage];
     setMessages(conversation);
     atBottomRef.current = true;
@@ -579,7 +578,7 @@ export default function ChatInterface() {
         const last = prev[prev.length - 1];
         if (!last) return prev;
         const { isStreaming, ...partialFlushed } = last;
-        const completions = (partialFlushed.completions || []).map((c) => ({ ...c, text: c.text.trim() }));
+        const completions = abortedCompletions(partialFlushed.completions);
         // Unlike finalizeSuccess, do NOT strip earlier turns' echoedMessages:
         // the aborted turn has no usable disclosure of its own (usage is null),
         // so stripping here would leave no viewable request anywhere.
@@ -695,7 +694,6 @@ export default function ChatInterface() {
     }
     pendingRef.current = null;
     setMessages([]);
-    setFollowupsUsed({});
     setLessonOpen(false);
     localStorage.removeItem('chatMessages');
   };
@@ -717,23 +715,25 @@ export default function ChatInterface() {
     disarmReset();
     try {
       const url = new URL(window.location.href);
-      const param = QUERY_FOR_MODE[nextMode];
+      const param = queryForMode(nextMode);
       if (param) url.searchParams.set('mode', param);
       else url.searchParams.delete('mode');
       const nextPath = `${url.pathname}${url.search}${url.hash}`;
       const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (nextPath !== currentPath) {
-        window.history.pushState({ ...(window.history.state || {}) }, '', nextPath);
+        // Next's router reads `url` and `as` from each entry when the visitor
+        // goes back or forward, so every entry must carry its own address.
+        window.history.pushState({ ...(window.history.state || {}), url: nextPath, as: nextPath }, '', nextPath);
       }
     } catch {
       // ignore history errors in non-browser contexts
     }
   }, [disarmReset]);
 
-  const handleHomeSelect = useCallback((cardId) => {
-    const target = Object.hasOwn(MODE_FROM_QUERY, cardId) ? MODE_FROM_QUERY[cardId] : 'llm';
-    switchMode(target);
+  const handleHomeSelect = useCallback((nextMode) => {
+    switchMode(labFor(nextMode) ? nextMode : MODE_CARDS[0].mode);
   }, [switchMode]);
+  const goHome = useCallback(() => switchMode('home'), [switchMode]);
 
   const canReset = mode === 'llm'
     ? messages.length > 0 || isLoading
@@ -808,28 +808,32 @@ export default function ChatInterface() {
   const replyUsedTool = !!replyAfterLastUser?.toolCall ||
     (Array.isArray(replyAfterLastUser?.toolCalls) && replyAfterLastUser.toolCalls.length > 0);
 
-  // Both follow-ups turn a Control the visitor has not found yet into one tap,
-  // offered at the only moment its lesson is legible: straight after a reply
-  // that the Control would have changed. The tool one is offered for any
-  // weather question, chipped or typed — with tools off the model can only
-  // decline, and that decline is the setup for the tool round trip.
-  let followup = null;
-  if (replyLanded && !followupsUsed.memory && lastUser?.source === 'chip-memory') {
-    followup = { kind: 'memory', label: 'Now make it forget' };
-  } else if (replyLanded && !followupsUsed.tools && !sampling.tools && !replyUsedTool &&
-             mentionsWeather(lastUser?.content)) {
-    followup = { kind: 'tools', label: 'Now give it the tool' };
-  }
-
-  // On a phone the lab tabs share one row with the brand and Reset and scroll
-  // sideways; keep the current tab in view when the lab changes.
-  useEffect(() => {
-    const tab = document.querySelector('.mode-tab.is-active');
-    const strip = tab?.parentElement;
-    if (!tab || !strip || strip.scrollWidth <= strip.clientWidth) return;
-    const left = tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2;
-    strip.scrollTo({ left: Math.max(0, left), behavior: 'auto' });
-  }, [mode]);
+  // "Now change something": each chip turns a Control the visitor has not
+  // found yet into one tap, offered straight after a reply that the Control
+  // would have changed. A typed weather question gets the tool chip too: with
+  // tools off the model can only decline, and that decline is the setup for
+  // the tool round trip.
+  const activeExample = exampleForConversation(messages);
+  const activeExampleIndex = activeExample
+    ? GENERATE_EXAMPLES.findIndex((example) => example.id === activeExample.id)
+    : null;
+  const changeChips = replyLanded
+    ? generateChangeChips({
+        example: activeExample,
+        sampling,
+        replyUsedTool,
+        lastUserContent: lastUser?.content ?? '',
+        lastMentionsWeather: mentionsWeather(lastUser?.content),
+      })
+    : [];
+  const applyChange = (chip) => {
+    // The Control moves and stays moved, so the Controls button shows what
+    // the chip did; the override makes this send use it straight away.
+    const override = Object.keys(chip.override || {}).length ? chip.override : null;
+    if (override) setSampling((current) => ({ ...current, ...override }));
+    sendMessage(chip.text, chip.source, override);
+  };
+  const hasConversation = messages.length > 0 || isLoading;
 
   let coachTargetIndex = -1;
   let coach = null;
@@ -871,13 +875,19 @@ export default function ChatInterface() {
   const sessionBilled = sessionSeries[sessionSeries.length - 1] || 0;
   const assistantTurnsWithUsage = messages.filter((item) => item.role === 'assistant' && item.usage);
   const lastAssistant = assistantTurnsWithUsage[assistantTurnsWithUsage.length - 1] || null;
+  // The receipt and the exact request sit under the newest reply. When that
+  // reply failed there is nothing true to show there: the last numbers on
+  // hand belong to an earlier turn.
+  const newestMessage = messages[messages.length - 1] || null;
+  const lastTurnFailed = Boolean(newestMessage && newestMessage.role === 'assistant' && newestMessage.error);
   const prevAssistant = assistantTurnsWithUsage.length > 1
     ? assistantTurnsWithUsage[assistantTurnsWithUsage.length - 2]
     : null;
   const lastIn = roundPrompt(lastAssistant, 'first');
   const prevIn = roundPrompt(prevAssistant, 'first');
   const toolRoundIn = lastAssistant?.usage?.rounds?.length > 1 ? roundPrompt(lastAssistant, 'last') : null;
-  const sentThisTurn = formatTokenSummary(lastAssistant?.usage) ?? '—';
+  // After a failed turn the newest numbers on hand are the previous turn's.
+  const sentThisTurn = lastTurnFailed ? 'No reply came back' : formatTokenSummary(lastAssistant?.usage) ?? '—';
 
   const forgetting = useMemo(
     () => buildOutboundMessages(messages, sampling.keepTurns),
@@ -947,17 +957,25 @@ export default function ChatInterface() {
           prevIn={prevIn}
           toolRoundIn={toolRoundIn}
         />
-        <RequestEcho
-          echoedMessages={lastAssistant?.echoedMessages}
-          echoedTools={lastAssistant?.echoedTools}
-          echoedToolChoice={lastAssistant?.echoedToolChoice}
-        />
       </div>
     </div>
   );
 
+  // One receipt line for the newest reply, in the template's order.
+  const lastUsage = lastAssistant?.usage ?? null;
+  const receipt = lastUsage?.prompt_tokens != null ? {
+    model: lastUsage.model ?? null,
+    time: formatDurationMs(lastAssistant?.timing?.totalMs) ?? null,
+    tokens: `${lastUsage.prompt_tokens.toLocaleString()} in · ${(lastUsage.completion_tokens ?? 0).toLocaleString()} out`,
+    cost: formatUsd(turnCost(lastUsage, rateFor(lastUsage.model)).total),
+  } : null;
+  const exactRequestReady = hasRequestEcho(lastAssistant?.echoedMessages);
+
   return (
     <SamplingProvider value={samplingValue}>
+    <Head>
+      <title>{labDocumentTitle(mode)}</title>
+    </Head>
     <div className="app-shell">
       <div className="chat-container">
         <header className={`chat-header${mode === 'home' ? ' is-home' : ''}`}>
@@ -967,156 +985,122 @@ export default function ChatInterface() {
                 <BrandMark />
                 ChatProb
               </span>
-              <span className="header-home-meta">{MODE_SUBTITLE}</span>
             </div>
           ) : (
-            <div className="header-two-tier">
+            <div className={`header-two-tier${mode === 'llm' ? ' has-subbar' : ''}`}>
               <div className="header-nav-row">
                 <button
                   type="button"
                   className="header-brand-btn"
-                  onClick={() => switchMode('home')}
+                  onClick={goHome}
                   aria-label="Back to ChatProb overview"
-                  title="Overview of all four labs"
+                  title={`Overview of all ${labCountWord().toLowerCase()} labs`}
                 >
                   <BrandMark />
                   <span className="header-brand-name">ChatProb</span>
                 </button>
 
-                <div className="mode-tabs" role="tablist" aria-label="What you are looking at" aria-describedby="mode-subtitle">
-                  <button
-                    type="button"
-                    role="tab"
-                    id="mode-tab-llm"
-                    className={`mode-tab${mode === 'llm' ? ' is-active' : ''}`}
-                    aria-selected={mode === 'llm'}
-                    aria-controls="mode-panel-llm"
-                    onClick={() => switchMode('llm')}
-                  >
-                    <span className="mode-tab-n" aria-hidden="true">1</span>
-                    <span className="mode-tab-label">Generate</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    id="mode-tab-decision"
-                    className={`mode-tab${mode === 'decision' ? ' is-active' : ''}`}
-                    aria-selected={mode === 'decision'}
-                    aria-controls="mode-panel-decision"
-                    onClick={() => switchMode('decision')}
-                  >
-                    <span className="mode-tab-n" aria-hidden="true">2</span>
-                    <span className="mode-tab-label">Evaluate</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    id="mode-tab-code"
-                    className={`mode-tab${mode === 'code' ? ' is-active' : ''}`}
-                    aria-selected={mode === 'code'}
-                    aria-controls="mode-panel-code"
-                    onClick={() => switchMode('code')}
-                  >
-                    <span className="mode-tab-n" aria-hidden="true">3</span>
-                    <span className="mode-tab-label">Analyze</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    id="mode-tab-agent"
-                    className={`mode-tab${mode === 'agent' ? ' is-active' : ''}`}
-                    aria-selected={mode === 'agent'}
-                    aria-controls="mode-panel-agent"
-                    onClick={() => switchMode('agent')}
-                  >
-                    <span className="mode-tab-n" aria-hidden="true">4</span>
-                    <span className="mode-tab-label">Agent</span>
-                  </button>
+                <div className="mode-tabs" role="tablist" aria-label="Labs">
+                  {MODE_CARDS.map((lab, index) => (
+                    <button
+                      key={lab.id}
+                      type="button"
+                      role="tab"
+                      id={`mode-tab-${lab.mode}`}
+                      className={`mode-tab${mode === lab.mode ? ' is-active' : ''}`}
+                      aria-selected={mode === lab.mode}
+                      aria-controls={`mode-panel-${lab.mode}`}
+                      onClick={() => switchMode(lab.mode)}
+                    >
+                      <span className="mode-tab-n" aria-hidden="true">{index + 1}</span>
+                      <span className="mode-tab-label">{lab.label}</span>
+                    </button>
+                  ))}
                 </div>
+                <LabStepper mode={mode} onSelect={switchMode} />
 
                 <button
                   type="button"
                   onClick={handleResetClick}
                   disabled={!canReset}
                   className={`refresh-button is-text decision-reset${resetArmed ? ' is-armed' : ''}`}
-                  aria-label={RESET_ARIA_BY_MODE[mode]?.[resetArmed ? 1 : 0] || 'Reset'}
+                  aria-label={resetLabels(mode)[resetArmed ? 1 : 0]}
                 >
                   {resetArmed ? 'Reset?' : 'Reset'}
                 </button>
               </div>
 
-              <div className="header-subbar">
-                {mode === 'llm' ? (
-                  <>
-                    <div className="legend-inline">
-                      <span className="legend-item">
-                        <span className="legend-swatch legend-swatch-high" />
-                        likely
-                      </span>
-                      <span className="legend-item is-unsure">
-                        <span className="legend-swatch legend-swatch-mid" />
-                        toss-up
-                      </span>
-                      <span className="legend-item is-very-unsure">
-                        <span className="legend-swatch legend-swatch-low" />
-                        long shot
-                      </span>
-                      <span className="legend-honesty">Likely ≠ true.</span>
-                      <button
-                        type="button"
-                        className="why-button"
-                        aria-label="What does this mean?"
-                        aria-expanded={legendWhyOpen}
-                        onClick={() => setLegendWhyOpen((open) => !open)}
+              {mode === 'llm' && (
+                <div className="header-subbar">
+                  <div className="legend-inline">
+                    {LEGEND_BANDS.map((band) => (
+                      <span
+                        key={band.id}
+                        className={`legend-item${band.id === 'sure' ? '' : ` is-${band.id}`}`}
                       >
-                        ?
-                      </button>
-                    </div>
+                        <span className={`legend-swatch legend-swatch-${LEGEND_SWATCH[band.id]}`} />
+                        {band.label}
+                      </span>
+                    ))}
+                    {/* The landing strip already carries the catch; with a
+                        conversation open this line is where it lives. */}
+                    {hasConversation && <span className="legend-honesty">{labFor('llm').catch}.</span>}
                     <button
-                      ref={samplingButtonRef}
                       type="button"
-                      className="sampling-button"
-                      aria-expanded={panelOpen}
-                      aria-controls={panelOpen ? panelId : undefined}
-                      onClick={(e) => {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        setPanelAnchor({ x: rect.left + rect.width / 2, y: rect.bottom });
-                        setPanelOpen((open) => !open);
-                      }}
+                      className="why-button"
+                      aria-label="What does this mean?"
+                      aria-expanded={legendWhyOpen}
+                      onClick={() => setLegendWhyOpen((open) => !open)}
                     >
-                      Controls
-                      <span className="control-chip">temp {sampling.temperature.toFixed(1)}</span>
-                      {sampling.stream === false && <span className="control-chip">streaming off</span>}
-                      {sampling.keepTurns != null && (
-                        <span className="control-chip">
-                          {sampling.keepTurns === 0 ? 'memory none' : `memory last ${sampling.keepTurns}`}
-                        </span>
-                      )}
-                      {sampling.tools && <span className="control-chip">tool on</span>}
-                      {sampling.boring && <span className="control-chip">repeatable</span>}
+                      ?
                     </button>
-                  </>
-                ) : (
-                  <div className="header-mode-strip">
-                    <span className="legend-honesty decision-honesty">
-                      {SUBBAR_COPY_BY_MODE[mode]?.honesty}
-                    </span>
-                    <span className="header-mode-caption">
-                      {SUBBAR_COPY_BY_MODE[mode]?.caption}
-                    </span>
                   </div>
-                )}
-              </div>
-              <p className="mode-subtitle sr-only" id="mode-subtitle">{MODE_SUBTITLE}</p>
+                  <button
+                    ref={samplingButtonRef}
+                    type="button"
+                    className="sampling-button"
+                    aria-expanded={panelOpen}
+                    aria-controls={panelOpen ? panelId : undefined}
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setPanelAnchor({ x: rect.left + rect.width / 2, y: rect.bottom });
+                      setPanelOpen((open) => !open);
+                    }}
+                  >
+                    Controls
+                    <span className="control-chip">temp {sampling.temperature.toFixed(1)}</span>
+                    {sampling.stream === false && <span className="control-chip">streaming off</span>}
+                    {sampling.keepTurns != null && (
+                      <span className="control-chip">
+                        {sampling.keepTurns === 0 ? 'memory none' : `memory last ${sampling.keepTurns}`}
+                      </span>
+                    )}
+                    {sampling.tools && <span className="control-chip">tool on</span>}
+                    {sampling.boring && <span className="control-chip">repeatable</span>}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </header>
         {mode === 'llm' && legendWhyOpen && <p className="why-note">{COACH_TEXT_COLOR}</p>}
         {mode === 'home' && (
-          <LandingOverview onSelectMode={handleHomeSelect} savedChatCount={messages.length} />
+          <LandingOverview onSelectMode={handleHomeSelect} />
         )}
-        <DecisionWorkbench ref={decisionRef} hidden={mode !== 'decision'} onDirtyChange={setDecisionDirty} />
-        <CodeWorkbench ref={codeRef} hidden={mode !== 'code'} onDirtyChange={setCodeDirty} />
+        <DecisionWorkbench
+          ref={decisionRef}
+          hidden={mode !== 'decision'}
+          onDirtyChange={setDecisionDirty}
+          onOpenLab={switchMode}
+          onHome={goHome}
+        />
+        <CodeWorkbench
+          ref={codeRef}
+          hidden={mode !== 'code'}
+          onDirtyChange={setCodeDirty}
+          onOpenLab={switchMode}
+          onHome={goHome}
+        />
         <div
           id="mode-panel-agent"
           role="tabpanel"
@@ -1124,7 +1108,12 @@ export default function ChatInterface() {
           className="agent-panel-shell"
           hidden={mode !== 'agent'}
         >
-          <AgentWorkbench resetSignal={agentResetSignal} onDirtyChange={setAgentDirty} />
+          <AgentWorkbench
+            resetSignal={agentResetSignal}
+            onDirtyChange={setAgentDirty}
+            onOpenLab={switchMode}
+            onHome={goHome}
+          />
         </div>
         <div
           className="messages-container"
@@ -1134,29 +1123,37 @@ export default function ChatInterface() {
           hidden={mode !== 'llm'}
           ref={messagesContainerRef}
         >
-          {messages.length === 0 && !isLoading && (
-            <div className="empty-start">
-              <ConversationExplainer inSeries={[]} lastAssistant={null} />
-              {[
-                { ariaLabel: 'Starter prompts', label: null, prompts: STARTER_PROMPTS, source: 'chip-starter', hint: null },
-                { ariaLabel: 'Prompts that seed a fact to forget', label: 'Give it a fact to remember:', prompts: MEMORY_PROMPTS, source: 'chip-memory', hint: 'then open Controls → Forget older turns, and ask "What is my name?"' },
-              ].map(({ ariaLabel, label, prompts, source, hint }) => (
-                <div key={ariaLabel} className="prompt-chips" aria-label={ariaLabel}>
-                  {label && <span className="prompt-chips-label">{label}</span>}
-                  {prompts.map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      className="prompt-chip"
-                      disabled={isLoading}
-                      onClick={() => sendMessage(prompt, source)}
-                    >
-                      {prompt}
-                    </button>
-                  ))}
-                  {hint && <span className="prompt-chips-hint">{hint}</span>}
-                </div>
-              ))}
+          {!hasConversation && (
+            <div className="lab-landing">
+              <LabIntro labId="generate" />
+              <ExampleCards
+                examples={GENERATE_EXAMPLES}
+                onPick={(id) => {
+                  const example = GENERATE_EXAMPLES.find((item) => item.id === id);
+                  if (!example) return;
+                  // A chip in an earlier example may have left Controls where
+                  // this one cannot start from; put that one setting back.
+                  const override = exampleStartOverride(example, sampling);
+                  if (override) setSampling((current) => ({ ...current, ...override }));
+                  sendMessage(example.prompt, example.source, override, example.id);
+                }}
+              />
+              <NextLab labId="generate" onOpenLab={switchMode} onHome={goHome} />
+            </div>
+          )}
+          {hasConversation && (
+            <div className="lab-open-head">
+              <LabCrumb
+                onBack={clearChat}
+                index={activeExampleIndex}
+                total={GENERATE_EXAMPLES.length}
+              />
+              {/* The big lab title is gone once a conversation is open;
+                  this keeps a top heading on the page for screen readers. */}
+              <h1 className="sr-only">{labEyebrow('generate')} · {labFor('generate')?.kicker}</h1>
+              {activeExample && (
+                <ExampleHead title={activeExample.title} blurb={activeExample.blurb} />
+              )}
             </div>
           )}
           {messages.flatMap((message, index) => {
@@ -1210,7 +1207,6 @@ export default function ChatInterface() {
               node,
             ];
           })}
-          {costPanel}
           {isLoading && !messages.some((m) => m.isStreaming && m.completions?.[0]?.tokenProbabilities?.length) && (
             <div className="typing-dots">
               <span />
@@ -1218,30 +1214,31 @@ export default function ChatInterface() {
               <span />
             </div>
           )}
+          {hasConversation && !isLoading && !lastTurnFailed && (receipt || exactRequestReady) && (
+            <div className="lab-after">
+              {receipt && <Receipt {...receipt} />}
+              {exactRequestReady && (
+                <ExactRequest note={<RequestEchoNote echoedTools={lastAssistant?.echoedTools} />}>
+                  <RequestEchoBody
+                    echoedMessages={lastAssistant?.echoedMessages}
+                    echoedTools={lastAssistant?.echoedTools}
+                    echoedToolChoice={lastAssistant?.echoedToolChoice}
+                  />
+                </ExactRequest>
+              )}
+            </div>
+          )}
+          {costPanel}
+          {hasConversation && !isLoading && (
+            <NextLab labId="generate" onOpenLab={switchMode} onHome={goHome} compact />
+          )}
           <div ref={messagesEndRef} />
         </div>
-        {mode === 'llm' && followup && (
-          <div className="prompt-chips" aria-label="Follow-up prompt">
-            <button
-              type="button"
-              className="prompt-chip"
-              disabled={isLoading}
-              onClick={() => {
-                setFollowupsUsed((used) => ({ ...used, [followup.kind]: true }));
-                if (followup.kind === 'memory') {
-                  setSampling((s) => ({ ...s, keepTurns: 0 }));
-                  sendMessage('What is my name?', 'chip-memory', { keepTurns: 0 });
-                } else {
-                  // Same question, tool in hand: the two replies sit next to
-                  // each other in the transcript, which is the whole lesson.
-                  setSampling((s) => ({ ...s, tools: true }));
-                  sendMessage(lastUser.content, 'chip-tool', { tools: true });
-                }
-              }}
-            >
-              {followup.label}
-            </button>
-          </div>
+        {mode === 'llm' && !isLoading && (
+          <ChangeSomething
+            chips={changeChips.map((chip) => ({ id: chip.id, label: chip.label, onClick: () => applyChange(chip) }))}
+            note={generateChangeNote(activeExample)}
+          />
         )}
         <form onSubmit={handleSubmit} className="message-form" hidden={mode !== 'llm'}>
           <div className="composer-row">
@@ -1263,7 +1260,6 @@ export default function ChatInterface() {
               <button
                 type="button"
                 className="send-button is-stop"
-                aria-label="Stop reply"
                 title="Stop"
                 onClick={() => {
                   stopRequestedRef.current = true;
@@ -1273,18 +1269,19 @@ export default function ChatInterface() {
                 <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
                   <rect x="5.5" y="5.5" width="9" height="9" rx="2" fill="currentColor" />
                 </svg>
+                <span className="sr-only">{RUN_LABELS.generate.busy}</span>
               </button>
             ) : (
               <button
                 type="submit"
                 disabled={!currentMessage.trim()}
                 className={`send-button${currentMessage.trim() ? ' is-ready' : ''}`}
-                aria-label="Send message"
                 title="Send"
               >
                 <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
                   <path d="M10 16V4.5M10 4.5 4.75 9.75M10 4.5l5.25 5.25" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
+                <span className="sr-only">{RUN_LABELS.generate.idle}</span>
               </button>
             )}
           </div>

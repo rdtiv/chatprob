@@ -54,14 +54,14 @@ export default function CodeAnswerBox({
     if (fallbackCopy(markdown)) showCopied();
   };
 
-  const label = replaced ? 'Server fallback table' : 'Model answer';
+  const label = replaced ? 'Table built by our server' : 'Model write-up';
   const status = writing ? 'Writing…' : replaced ? 'Built from sandbox JSON' : model || '';
 
   return (
     <div
       className={`code-answer-frame${writing ? ' is-live' : ''}${replaced ? ' is-replaced' : ''}`}
       role="region"
-      aria-label={replaced ? 'Server fallback answer built from sandbox JSON' : 'Rendered answer written by Model call 2'}
+      aria-label={replaced ? 'Table built by our server from the sandbox JSON' : 'Write-up written by the model'}
     >
       <div className="code-answer-bar">
         <span className="code-answer-dot" aria-hidden="true" />

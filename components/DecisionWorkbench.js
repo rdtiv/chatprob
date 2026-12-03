@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { SEVERITY_MAX } from '../lib/triageFixture';
-import { DECISION_SCENARIOS, getScenario, resolveScenarioState } from '../lib/decisionScenarios';
+import { DECISION_SCENARIOS, applyScenarioChange, getScenario, resolveScenarioState } from '../lib/decisionScenarios';
 import {
   EDIT_BEAT_MS,
   initialDecisionSession,
@@ -22,7 +22,22 @@ import {
   formatElapsed,
   speedVersusLlm,
 } from '../lib/decisionPlayground';
-import { DECISION_BOOLEAN_NOTE, DECISION_COACH } from '../lib/coachCopy';
+import {
+  DECISION_BOOLEAN_NOTE,
+  DECISION_THRESHOLD_NOTE,
+  RUN_LABELS,
+  decisionBooleanReadout,
+} from '../lib/coachCopy';
+import LabIntro from './lab/LabIntro';
+import ExampleCards from './lab/ExampleCards';
+import LabCrumb from './lab/LabCrumb';
+import ExampleHead from './lab/ExampleHead';
+import RunButton from './lab/RunButton';
+import { createStartGuard } from '../lib/startGuard';
+import Receipt from './lab/Receipt';
+import ExactRequest from './lab/ExactRequest';
+import ChangeSomething from './lab/ChangeSomething';
+import NextLab from './lab/NextLab';
 import { formatUsd } from '../lib/openaiRates';
 
 const ACTION_LABEL = {
@@ -36,6 +51,28 @@ const SURFACE_LABEL = {
   email: 'Inbound mail',
   ask: 'What they asked',
 };
+
+const EXAMPLE_CARDS = DECISION_SCENARIOS.map((scenario) => ({
+  id: scenario.id,
+  title: scenario.cardTitle,
+  blurb: scenario.blurb,
+}));
+
+// "Confidence" is the model's own summary of how peaked its scores are. It
+// is a second number beside the one that matters, so it sits behind a
+// disclosure.
+function ConfidenceDetails({ confidence, explain = false }) {
+  if (!Number.isFinite(confidence)) return null;
+  return (
+    <details className="decision-details">
+      <summary>details</summary>
+      <p className="decision-note">
+        Confidence {formatPercent(confidence)}.
+        {explain && ' It measures how much one option stands out from the rest. It is not the same number as the pick’s share, and your lines below ignore it.'}
+      </p>
+    </details>
+  );
+}
 
 function PercentBar({ probability, selected }) {
   const width = Number.isFinite(probability) ? Math.max(0, Math.min(1, probability)) * 100 : 0;
@@ -87,27 +124,20 @@ function QuestionCard({ question, answer, confidence }) {
           Picked <strong>{answer.choice}</strong>
           {' · '}
           {formatPercent(answer.probabilities?.[answer.choice])}
-          {Number.isFinite(confidence) && (
-            <span className="decision-confidence"> · confidence {formatPercent(confidence)}</span>
-          )}
         </p>
       )}
       {answer?.type === 'score' && Number.isFinite(answer.score) && (
         <p className="decision-reading">
           Score <strong>{answer.score.toFixed(2)}</strong> of {scoreMax}
           {scoreNote ? ` · ${scoreNote}` : ''}
-          {Number.isFinite(confidence) && (
-            <span className="decision-confidence"> · confidence {formatPercent(confidence)}</span>
-          )}
         </p>
       )}
       {answer?.type === 'boolean' && (
         <>
-          <p className="decision-reading">
-            P(true) <strong>{formatPercent(answer.probability)}</strong>
-          </p>
           <BooleanAxis probability={answer.probability} />
-          <p className="decision-note">{DECISION_BOOLEAN_NOTE}</p>
+          <p className="decision-reading decision-boolean-readout">
+            {decisionBooleanReadout(formatPercent(answer.probability))}
+          </p>
         </>
       )}
       {rows.length > 0 && (
@@ -137,11 +167,7 @@ function QuestionCard({ question, answer, confidence }) {
       {!answer && question.type === 'boolean' && (
         <p className="decision-note">{DECISION_BOOLEAN_NOTE}</p>
       )}
-      {question.type === 'choice' && Number.isFinite(confidence) && (
-        <p className="decision-note">
-          Confidence = how peaked the bar is — not the same as the pick %. These lines ignore it.
-        </p>
-      )}
+      {answer && <ConfidenceDetails confidence={confidence} explain={question.type === 'choice'} />}
     </article>
   );
 }
@@ -292,7 +318,7 @@ function ScenarioFields({ scenario, ticket, locked, readOnly, onChange }) {
   );
 }
 
-const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false, onDirtyChange }, ref) {
+const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false, onDirtyChange, onOpenLab, onHome }, ref) {
   const [session, setSession] = useState(initialDecisionSession);
   const [beat, setBeat] = useState(false);
   const [error, setError] = useState(null);
@@ -323,6 +349,10 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
   const elapsed = formatElapsed(result?.timing?.elapsedMs);
   const speedLine = speedVersusLlm(result?.timing?.elapsedMs);
   const costLabel = result?.cost?.usd > 0 ? formatUsd(result.cost.usd) : null;
+  const tokensLabel = Number.isFinite(result?.usage?.inputTokens)
+    ? `${result.usage.inputTokens.toLocaleString()} in${Number.isFinite(result.usage.outputTokens) ? ` · ${result.usage.outputTokens.toLocaleString()} out` : ''}`
+    : null;
+  const scenarioIndex = scenario ? DECISION_SCENARIOS.findIndex((item) => item.id === scenario.id) : null;
   const scoreQuestion = scoreQuestionFor(scenario);
   const scoreMax = Array.isArray(scoreQuestion?.criteria) ? scoreQuestion.criteria.length - 1 : SEVERITY_MAX;
 
@@ -376,9 +406,14 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
     }, EDIT_BEAT_MS);
   };
 
-  const run = async () => {
-    if (!scenario || !ticket) return;
-    const resolved = resolveScenarioState(scenario, ticket, false);
+  // `nextTicket` is the text to score when a chip has just changed it: the
+  // state update has not landed yet, so the chip hands the new text over.
+  const [allowStart] = useState(() => createStartGuard());
+  const run = async (nextTicket = null) => {
+    const sending = nextTicket ?? ticket;
+    if (!scenario || !sending) return;
+    if (!allowStart()) return;
+    const resolved = resolveScenarioState(scenario, sending, false);
     if (!resolved.ok) {
       abortRef.current?.abort();
       abortRef.current = null;
@@ -409,7 +444,7 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
       if (!response.ok) {
         setResult(null);
         setSession(markRunFailed(started.session));
-        setError(data.error || 'Judgment failed. Try again.');
+        setError(data.error || 'Scoring failed. Try again.');
         return;
       }
       setResult(data);
@@ -424,11 +459,21 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
       if (fetchError?.name === 'AbortError') return;
       setResult(null);
       setSession(markRunFailed(started.session));
-      setError('The judgment request did not complete.');
+      setError('The request did not complete. Try again.');
     }
   };
 
   const showHint = session.status === 'ready' && result && scenario;
+  const loading = session.status === 'loading';
+
+  // One field of the example changes and the new text is scored straight away.
+  const applyChange = (changeId) => {
+    if (!scenario || !ticket || loading) return;
+    const next = applyScenarioChange(scenario, ticket, changeId);
+    setTicket(next);
+    run(next);
+  };
+  const open = session.phase !== 'picker' && scenario && ticket;
 
   return (
     <div
@@ -439,38 +484,19 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
       hidden={hidden}
       aria-busy={session.status === 'loading'}
     >
-      <ul className="decision-coach">
-        {DECISION_COACH.map((line) => <li key={line}>{line}</li>)}
-      </ul>
-
-      {session.phase === 'picker' || !scenario || !ticket ? (
-        <section className="decision-picker" aria-label="Pick a situation">
-          {DECISION_SCENARIOS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="decision-card decision-pick"
-              onClick={() => pick(item.id)}
-            >
-              <span className="decision-pick-title">{item.cardTitle}</span>
-              <span className="decision-pick-blurb">{item.blurb}</span>
-            </button>
-          ))}
-        </section>
+      {!open ? (
+        <>
+          <LabIntro labId="decide" />
+          <ExampleCards examples={EXAMPLE_CARDS} onPick={pick} />
+        </>
       ) : (
         <div className="decision-expand" key={scenario.id}>
-          <div className="workbench-back-row">
-            <button
-              type="button"
-              className="workbench-back-btn"
-              onClick={reset}
-            >
-              ← All situations
-            </button>
-          </div>
-          <section className="decision-card" aria-label={SURFACE_LABEL[scenario.surface] || 'Situation'}>
+          <LabIntro labId="decide" compact />
+          <LabCrumb onBack={reset} index={scenarioIndex} total={DECISION_SCENARIOS.length} />
+          <ExampleHead title={scenario.cardTitle} blurb={scenario.blurb} />
+          <section className="decision-card" aria-label={SURFACE_LABEL[scenario.surface] || 'Example'}>
             <header className="decision-card-head decision-ticket-head">
-              <h2>{scenario.cardTitle}</h2>
+              <h3>{SURFACE_LABEL[scenario.surface] || 'Example'}</h3>
               {showHint && (
                 <p className="decision-ticket-hint">{scenario.editHint}</p>
               )}
@@ -484,15 +510,13 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
             />
           </section>
 
-          <div className="decision-run">
-            <button
-              type="button"
-              className="decision-run-button"
-              onClick={run}
-              disabled={session.status === 'loading'}
-            >
-              {session.status === 'loading' ? 'Judging…' : result ? 'Run it again' : 'Run this judgment'}
-            </button>
+          <div className="lab-actions decision-run">
+            <RunButton
+              labels={RUN_LABELS.decide}
+              state={loading ? 'busy' : result ? 'again' : 'idle'}
+              onClick={() => run()}
+              disabled={loading}
+            />
           </div>
 
           {error && (
@@ -500,22 +524,13 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
           )}
 
           {result && (
-            <p className="decision-meta-line decision-result-meta">
-              <span>{result.model}</span>
-              {elapsed && <span>{elapsed}</span>}
-              {Number.isFinite(result.usage?.inputTokens) && (
-                <span>
-                  {result.usage.inputTokens} in
-                  {Number.isFinite(result.usage.outputTokens) ? ` · ${result.usage.outputTokens} out` : ''}
-                </span>
-              )}
-              {costLabel && (
-                <span>
-                  {result.cost.source === 'reported' ? 'gateway ' : 'input list price '}
-                  {costLabel}
-                </span>
-              )}
-            </p>
+            <Receipt
+              className="decision-result-meta"
+              model={result.model}
+              time={elapsed}
+              tokens={tokensLabel}
+              cost={costLabel ? `${costLabel}${result.cost.source === 'reported' ? '' : ' at list price'}` : null}
+            />
           )}
 
           {speedLine && (
@@ -542,7 +557,7 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
                 </span>
               )}
             </header>
-            <p className="decision-note">Drag the lines over this result. No new model call. Not a policy.</p>
+            <p className="decision-note">{DECISION_THRESHOLD_NOTE}</p>
             {decision && (
               <p className="decision-note">{decision.reasons.join(' ')}</p>
             )}
@@ -593,8 +608,29 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
               onChange={(value) => setThreshold('refundYes', value)}
             />
           </section>
+
+          {result?.request && (
+            <ExactRequest
+              note="This is the whole request our server sent to the decision model: the text above, and the questions with their options. There is no prompt and no instruction to write anything. Keys and headers are added by our server and are never shown."
+            >
+              <pre className="request-echo-message is-new">{JSON.stringify(result.request, null, 2)}</pre>
+            </ExactRequest>
+          )}
+
+          {result && (
+            <ChangeSomething
+              chips={(scenario.changes ?? []).map((change) => ({
+                id: change.id,
+                label: change.label,
+                onClick: () => applyChange(change.id),
+              }))}
+              disabled={loading}
+              note="Each chip rewrites one field above and scores it again. Or drag the lines: that changes your rule, not the scores."
+            />
+          )}
         </div>
       )}
+      <NextLab labId="decide" onOpenLab={onOpenLab} onHome={onHome} />
     </div>
   );
 });

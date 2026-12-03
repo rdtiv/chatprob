@@ -11,118 +11,7 @@
 
 /* --- Coach banner: the same quiet side rule as the other labs' notes ------ */
 
-.agent-coach-banner {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 24px;
-  padding-left: 16px;
-  border-left: 2px solid var(--line-2);
-}
-
-.agent-coach-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-width: 68ch;
-}
-
-.agent-coach-lead,
-.agent-coach-sub {
-  margin: 0;
-  font-size: var(--fs-sm);
-  line-height: 1.55;
-  color: var(--ink-2);
-}
-
-.agent-coach-lead {
-  color: var(--ink);
-  font-weight: 500;
-}
-
 /* --- Picker --------------------------------------------------------------- */
-
-.agent-picker-section {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-.agent-picker-head {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.agent-picker-title {
-  margin: 0;
-  font-size: var(--fs-xl);
-  line-height: var(--lh-tight);
-  letter-spacing: -0.015em;
-}
-
-.agent-picker-lead {
-  margin: 0;
-  max-width: 60ch;
-  font-size: var(--fs-md);
-  line-height: 1.55;
-  color: var(--ink-2);
-}
-
-.agent-scenario-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.agent-scenario-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.agent-scenario-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.agent-scenario-index {
-  font-size: var(--fs-xs);
-  line-height: 1.4;
-  color: var(--ink-3);
-}
-
-.agent-scenario-run {
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--accent-text);
-}
-
-.agent-scenario-title {
-  margin: 0;
-  font-size: var(--fs-lg);
-  line-height: var(--lh-snug);
-}
-
-.agent-scenario-blurb {
-  margin: 0;
-  font-size: var(--fs-sm);
-  line-height: 1.55;
-  color: var(--ink-2);
-}
-
-.agent-scenario-coach {
-  margin: auto 0 0;
-  padding-top: 12px;
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  color: var(--ink-3);
-}
 
 /* --- Available tools drawer ----------------------------------------------- */
 
@@ -289,37 +178,16 @@
   gap: 16px;
 }
 
-.agent-task-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .agent-task-card {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-.agent-task-card-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .agent-task-label {
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--ink);
-}
-
-.agent-task-scenario-pill {
-  font-size: var(--fs-xs);
-  color: var(--ink-3);
 }
 
 .agent-task-textarea {
@@ -400,10 +268,6 @@
   color: var(--ink-3);
 }
 
-.agent-run-btn:disabled {
-  cursor: default;
-}
-
 .agent-ready-hint {
   padding: 16px 24px;
   border-radius: var(--r-card);
@@ -450,8 +314,7 @@
 
 /* Counts and timings are data: mono. */
 .agent-loop-meter-stats,
-.agent-detail-meta-strip,
-.agent-receipts-row {
+.agent-detail-meta-strip {
   display: flex;
   align-items: center;
   gap: 4px 16px;
@@ -1193,27 +1056,6 @@
   gap: 8px;
 }
 
-.agent-echo-pre {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  line-height: 1.55;
-}
-
-.agent-honesty-foot {
-  margin: 8px 0 0;
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  color: var(--ink-3);
-}
-
-.agent-honesty-foot strong {
-  font-weight: 500;
-  color: var(--accent-text);
-}
-
 /* --- Phone ---------------------------------------------------------------- */
 
 @media (max-width: 860px) {
@@ -1222,7 +1064,6 @@
     padding-bottom: max(56px, env(safe-area-inset-bottom));
   }
 
-  .agent-scenario-card,
   .agent-task-card,
   .agent-trace-card,
   .agent-answer-card {
@@ -1245,7 +1086,6 @@
 }
 
 @media (max-width: 680px) {
-  .agent-scenario-grid,
   .agent-tools-grid,
   .agent-result-grid {
     grid-template-columns: 1fr;
@@ -1254,10 +1094,6 @@
   .agent-task-controls {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .agent-run-btn {
-    align-self: flex-start;
   }
 
   /* Four boxes deep is too much on a phone: each level gives back padding. */

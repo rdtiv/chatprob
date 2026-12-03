@@ -1,4 +1,4 @@
-/* Front door: the headline and the four lab cards. Header and shared
+/* Front door: the headline, the start button and the lab cards. Header and shared
    navigation live in shell.css; the card surface lives in base.css. */
 
 .home-view {
@@ -42,26 +42,92 @@
   text-wrap: pretty;
 }
 
-.home-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.home-start-row {
+  display: flex;
+  align-items: center;
   gap: 16px;
+  margin-top: 28px;
+}
+
+.home-start {
+  text-decoration: none;
+}
+
+.home-start-note {
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+.home-section {
   margin-top: 56px;
 }
 
-.home-card {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-height: 300px;
-}
-
-.home-card-top {
-  width: 100%;
+/* Group headings: shown only once each group holds three labs. */
+.home-group {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
+  margin: 0 0 16px;
+}
+
+.home-group-title {
+  font-size: var(--fs-lg);
+  line-height: var(--lh-snug);
+}
+
+.home-group-caption {
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+.home-section + .home-section {
+  margin-top: 48px;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* Four labs sit two by two; five or more fall into rows of three. */
+.home-grid.is-quad,
+.home-grid.is-2-up {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.home-grid.is-1-up {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The card is an article; its name is the link, stretched over the whole
+   card so one click or one Tab stop opens the lab. */
+.home-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 268px;
+}
+
+.home-card:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.home-card-link {
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+}
+
+.home-card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-card);
 }
 
 /* The lab number is data: mono, quiet. */
@@ -73,114 +139,46 @@
   color: var(--ink-3);
 }
 
-.home-card-honesty {
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  line-height: 1.4;
-  color: var(--accent-text);
-  white-space: nowrap;
-}
-
-.home-card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .home-card-name {
   font-size: var(--fs-xl);
   line-height: var(--lh-tight);
   letter-spacing: -0.015em;
 }
 
-.home-card-tagline {
+.home-card-kicker {
   font-size: var(--fs-sm);
   font-weight: 500;
   line-height: 1.4;
-  color: var(--ink);
+  color: var(--accent-text);
 }
 
-.home-card-mechanic {
+.home-card-body {
   font-size: var(--fs-sm);
   line-height: 1.55;
   color: var(--ink-2);
   text-wrap: pretty;
 }
 
-/* Tags read as one quiet line, separated by middle dots. Each tag carries its
-   dot on the left and the row is pulled left by the dot's width, so the dot
-   of whichever tag starts a line falls outside the clip: no separator is
-   ever left hanging at either end of a wrapped line. */
-.home-card-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 0;
-  overflow: hidden;
-  font-size: var(--fs-xs);
-  line-height: 1.5;
-  color: var(--ink-3);
-}
-
-.home-card-tag {
-  position: relative;
-  left: -16px;
-  padding-left: 16px;
-}
-
-.home-card-tag::before {
-  content: '·';
-  position: absolute;
-  left: 0;
-  width: 16px;
-  text-align: center;
-  color: var(--line-2);
-}
-
-.home-card-footer {
-  width: 100%;
+/* Two rows a learner can compare across cards. */
+.home-card-foot {
   margin-top: auto;
-  padding-top: 16px;
+  padding-top: 14px;
   border-top: 1px solid var(--line);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.home-card-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  line-height: 1.3;
-  color: var(--ink);
-}
-
-.home-card-arrow {
-  color: var(--accent-text);
-  transition: transform var(--dur-2) var(--ease);
-}
-
-@media (hover: hover) {
-  .home-card:hover .home-card-arrow {
-    transform: translateX(4px);
-  }
-}
-
-.home-card-badge {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  row-gap: 4px;
   font-size: var(--fs-xs);
-  line-height: 1.4;
+  line-height: 1.45;
+}
+
+.home-card-foot dt {
   color: var(--ink-3);
 }
 
-.home-order-note {
-  margin: 32px 0 0;
-  max-width: 72ch;
-  font-size: var(--fs-sm);
-  line-height: 1.55;
-  color: var(--ink-3);
+.home-card-foot dd {
+  color: var(--ink);
+  font-weight: 500;
 }
 
 @media (max-width: 860px) {
@@ -198,9 +196,27 @@
     line-height: 1.55;
   }
 
-  .home-grid {
-    grid-template-columns: 1fr;
+  .home-start-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 24px;
+  }
+
+  .home-section,
+  .home-section + .home-section {
     margin-top: 40px;
+  }
+
+  .home-group {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .home-grid,
+  .home-grid.is-quad,
+  .home-grid.is-2-up {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .home-card {

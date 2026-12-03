@@ -12,7 +12,8 @@ import {
   resetToPicker,
   stopRun,
 } from '../lib/codeSession';
-import { CODE_COACH } from '../lib/coachCopy';
+import { RUN_LABELS } from '../lib/coachCopy';
+import { STAGE_TITLES } from '../lib/codeFlow';
 import { applyCodeEvent, readCodeStream, visibleTypeScript } from '../lib/codeStream';
 import { formatElapsed } from '../lib/decisionPlayground';
 import { formatUsd, rateFor, turnCost } from '../lib/openaiRates';
@@ -20,12 +21,24 @@ import { formatTokenSummary } from '../lib/usage';
 import CodeAnswerBox from './CodeAnswerBox';
 import CodeFence from './CodeFence';
 import CodeFlowDiagram from './CodeFlowDiagram';
+import LabIntro from './lab/LabIntro';
+import ExampleCards from './lab/ExampleCards';
+import LabCrumb from './lab/LabCrumb';
+import ExampleHead from './lab/ExampleHead';
+import RunButton from './lab/RunButton';
+import { createStartGuard } from '../lib/startGuard';
+import Receipt from './lab/Receipt';
+import ExactRequest from './lab/ExactRequest';
+import ChangeSomething from './lab/ChangeSomething';
+import NextLab from './lab/NextLab';
 
-function askLabel(turn, loading) {
-  if (!loading) return 'Ask';
-  if (turn?.livePhase === 'running') return 'Running sandbox…';
-  if (turn?.livePhase === 'markdown' || turn?.livePhase === 'result') return 'Writing note…';
-  return 'Writing TypeScript…';
+const EXAMPLE_CARDS = CODE_DATASETS.map(({ id, title, blurb }) => ({ id, title, blurb }));
+
+// What the code fence says while the first stage is still streaming.
+function liveStageLabel(turn) {
+  if (turn?.livePhase === 'running') return 'Running in the sandbox…';
+  if (turn?.livePhase === 'markdown' || turn?.livePhase === 'result') return 'Writing the write-up…';
+  return 'Writing code…';
 }
 
 function formatSandboxMs(ms) {
@@ -34,26 +47,24 @@ function formatSandboxMs(ms) {
   return `${Math.round(ms)} ms`;
 }
 
-function formatTimingLine(timing) {
+// The receipt shows one time: all three stages added up. Each stage shows
+// its own time next to its heading.
+function totalTime(timing) {
   if (!timing) return null;
-  const parts = [];
-  if (Number.isFinite(timing.codeMs)) parts.push(`code ${formatElapsed(timing.codeMs)}`);
-  if (Number.isFinite(timing.sandboxMs)) parts.push(`sandbox ${formatSandboxMs(timing.sandboxMs)}`);
-  if (Number.isFinite(timing.narrativeMs)) parts.push(`note ${formatElapsed(timing.narrativeMs)}`);
-  return parts.length ? parts.join(' · ') : null;
+  const parts = [timing.codeMs, timing.sandboxMs, timing.narrativeMs].filter(Number.isFinite);
+  if (!parts.length) return null;
+  return formatElapsed(parts.reduce((sum, ms) => sum + ms, 0));
 }
 
-function receiptLine(turn) {
-  const parts = [];
-  if (turn.model) parts.push(turn.model);
-  const timing = formatTimingLine(turn.timing);
-  if (timing) parts.push(timing);
-  const tokens = formatTokenSummary(turn.usage);
-  if (tokens) parts.push(tokens);
+function receiptParts(turn) {
   const rates = turn.model ? rateFor(turn.model) : null;
   const cost = rates && turn.usage ? turnCost(turn.usage, rates) : null;
-  if (cost && cost.total > 0) parts.push(formatUsd(cost.total));
-  return parts.join(' · ');
+  return {
+    model: turn.model || null,
+    time: totalTime(turn.timing),
+    tokens: formatTokenSummary(turn.usage) || null,
+    cost: cost && cost.total > 0 ? formatUsd(cost.total) : null,
+  };
 }
 
 function formatJson(value) {
@@ -67,16 +78,16 @@ function formatJson(value) {
 function RequestMessageList({ title, subtitle, messages }) {
   if (!Array.isArray(messages) || !messages.length) return null;
   return (
-    <div className="code-request-group">
+    <div className="lab-exact-block">
       <div className="code-request-head">
         <strong>{title}</strong>
         {subtitle ? <span>{subtitle}</span> : null}
       </div>
-      <ol className="code-request-list">
+      <ol className="lab-exact-list" aria-label={title}>
         {messages.map((item, idx) => (
-          <li key={idx} className="code-request-item">
-            <span className="code-request-role">{item.role}</span>
-            <pre className="code-request-body">{item.content}</pre>
+          <li key={idx} className="lab-exact-item">
+            <span className="lab-exact-role">{item.role}</span>
+            <pre className="lab-exact-body">{item.content}</pre>
           </li>
         ))}
       </ol>
@@ -84,7 +95,7 @@ function RequestMessageList({ title, subtitle, messages }) {
   );
 }
 
-const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirtyChange }, ref) {
+const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirtyChange, onOpenLab, onHome }, ref) {
   const [session, setSession] = useState(initialCodeSession);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState(null);
@@ -103,7 +114,6 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
   const dataset = session.datasetId ? getDataset(session.datasetId) : null;
   const loading = session.status === 'loading';
   const atLimit = isThreadAtLimit(session.turns);
-  const lastTurn = session.turns.length ? session.turns[session.turns.length - 1] : null;
   const cachedTable = dataset ? tableCache[dataset.id] : null;
 
   const loadFullTable = useCallback(async (datasetId) => {
@@ -226,11 +236,13 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
     });
   }, []);
 
+  const [allowStart] = useState(() => createStartGuard());
   const ask = async (overrideMessage = null) => {
     if (!dataset) return;
     const raw = typeof overrideMessage === 'string' ? overrideMessage : draft;
     const message = raw.trim();
     if (!message || loading || atLimit) return;
+    if (!allowStart()) return;
     if (session.turns.length) {
       const follow = noteFollowUp(session, dataset.id);
       if (!follow.ok) {
@@ -338,6 +350,95 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
     (prompt) => !askedQuestions.has(prompt.trim().toLowerCase()),
   );
 
+  const datasetIndex = dataset ? CODE_DATASETS.findIndex((item) => item.id === dataset.id) : -1;
+  const runState = loading ? 'busy' : session.turns.length ? 'again' : 'idle';
+
+  // The question and its button. Before the first run it sits right under
+  // the example title; after a run it becomes the last stage, "Your turn".
+  const askSection = !dataset ? null : atLimit ? (
+    <p className="decision-note" role="status">
+      This example reached its limit of {MAX_TURNS} questions. Use Reset to start it again.
+    </p>
+  ) : (
+    <section
+      ref={askSectionRef}
+      className={hasSettledTurn ? 'decision-card code-step4-card' : 'code-ask-wrap'}
+      aria-label={hasSettledTurn ? `Stage 4: ${STAGE_TITLES.yourTurn}` : 'Ask a question'}
+    >
+      {hasSettledTurn && (
+        <div className="code-step4-head">
+          <div className="code-step-head">
+            <span className="code-step-badge is-next">Stage 4</span>
+            <h2>{STAGE_TITLES.yourTurn}</h2>
+          </div>
+          <p className="code-step-caption">
+            Nothing here is prepared ahead of time. Change the question and the model writes new code, our server runs it on all {dataset.rowCount} rows, and the model writes a new write-up.
+          </p>
+        </div>
+      )}
+
+      {hasSettledTurn && (
+        <ChangeSomething
+          className="code-change"
+          chips={remainingFollowUps.map((prompt) => ({
+            id: prompt,
+            label: prompt,
+            onClick: () => ask(prompt),
+          }))}
+          disabled={loading}
+        />
+      )}
+
+      <form
+        className="code-ask"
+        onSubmit={(event) => {
+          event.preventDefault();
+          ask();
+        }}
+      >
+        <label htmlFor="code-ask">
+          {hasSettledTurn ? 'Or write your own question about this table' : 'The question'}
+          <textarea
+            ref={askInputRef}
+            id="code-ask"
+            rows={3}
+            value={draft}
+            placeholder={hasSettledTurn ? 'Ask for a different filter, measure, or comparison…' : undefined}
+            maxLength={2000}
+            disabled={loading}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                event.preventDefault();
+                ask();
+              }
+            }}
+          />
+        </label>
+        <div className="lab-actions code-ask-actions">
+          <RunButton
+            type="submit"
+            labels={RUN_LABELS.analyze}
+            state={runState}
+            disabled={loading || !draft.trim()}
+          />
+          {loading && (
+            <button
+              type="button"
+              className="lab-run-button is-stop"
+              onClick={stop}
+            >
+              Stop
+            </button>
+          )}
+          {!loading && (
+            <span className="code-ask-hint">⌘↵ or Ctrl↵ to ask</span>
+          )}
+        </div>
+      </form>
+    </section>
+  );
+
   return (
     <div
       className="decision-workbench code-workbench"
@@ -347,48 +448,26 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
       hidden={hidden}
       aria-busy={loading}
     >
-      <ul className="decision-coach">
-        {CODE_COACH.map((line) => <li key={line}>{line}</li>)}
-      </ul>
-
       {session.phase === 'picker' || !dataset ? (
-        <section className="decision-picker" aria-label="Pick a table">
-          {CODE_DATASETS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="decision-card decision-pick code-pick"
-              onClick={() => pick(item.id)}
-            >
-              <span className="code-pick-head">
-                <span className="decision-pick-title">{item.title}</span>
-                <span className="code-pick-meta">{item.rowCount} rows</span>
-              </span>
-              <span className="decision-pick-blurb">{item.blurb}</span>
-              <span className="code-pick-coach">{item.coach}</span>
-            </button>
-          ))}
-        </section>
+        <>
+          <LabIntro labId="analyze" />
+          <ExampleCards examples={EXAMPLE_CARDS} onPick={pick} />
+        </>
       ) : (
         <div className="decision-expand" key={dataset.id}>
-          <div className="workbench-back-row">
-            <button
-              type="button"
-              className="workbench-back-btn"
-              onClick={reset}
-            >
-              ← All tables
-            </button>
-          </div>
-          <section className="decision-card" id="code-table-card" aria-label={dataset.title}>
+          <LabIntro labId="analyze" compact />
+          <LabCrumb onBack={reset} index={datasetIndex} total={CODE_DATASETS.length} />
+          <ExampleHead title={dataset.title} blurb={dataset.blurb} />
+
+          {session.turns.length === 0 && askSection}
+
+          <section className="decision-card" id="code-table-card" aria-label="The saved table">
             <header className="decision-card-head">
-              <h2>{dataset.title}</h2>
+              <h3>The saved table</h3>
               <span className="code-meta-pill">{dataset.rowCount} rows · <code>{dataset.constant}</code></span>
             </header>
-            <p className="decision-pick-blurb">{dataset.blurb}</p>
-            <p className="code-pick-coach">{dataset.coach}</p>
             <p className="decision-note">
-              {dataset.tableLine} The sandbox binds it as <code>{dataset.constant}</code> on our server — you do not upload it.
+              {dataset.tableLine} The code reads it as <code>{dataset.constant}</code>. You do not upload anything.
             </p>
             <div className="code-disclosure">
               <button
@@ -398,7 +477,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                 onClick={toggleTable}
               >
                 <span className="code-disclosure-caret" aria-hidden="true">{tableOpen ? '▾' : '▸'}</span>
-                <span>Inspect the saved table (all {dataset.rowCount} rows)</span>
+                <span>Look at the saved table (all {dataset.rowCount} rows)</span>
                 <span className="code-disclosure-file">{dataset.file}</span>
               </button>
               {tableOpen && (
@@ -408,8 +487,8 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                       {cachedTable?.status === 'loading'
                         ? `Loading all ${dataset.rowCount} rows from ${dataset.file}…`
                         : showingAllRows
-                          ? `Showing all ${tableRows.length} rows of ${dataset.file}. Only rows 1–${sampleBoundary} (highlighted) are sent to Model call 1; our server runs the code against all ${tableRows.length}.`
-                          : `Model call 1 sees only the column names, category values, and these ${sampleBoundary} sample rows. Our server runs the generated TypeScript against all ${dataset.rowCount}.`}
+                          ? `Showing all ${tableRows.length} rows of ${dataset.file}. Only rows 1–${sampleBoundary} (highlighted) are sent to the model as a sample. Our server runs the code on all ${tableRows.length}.`
+                          : `The model sees only the column names, the category values, and these ${sampleBoundary} sample rows. Our server runs the code it writes on all ${dataset.rowCount}.`}
                     </p>
                     {cachedTable?.status === 'error' && (
                       <button
@@ -441,7 +520,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                               {showDivider && (
                                 <tr className="code-sample-divider">
                                   <td colSpan={tableFields.length + 1}>
-                                    ↑ Rows 1–{sampleBoundary} sent to Model call 1 as a schema sample · ↓ Rows {sampleBoundary + 1}–{tableRows.length} stay on our server — only the sandbox sees them
+                                    ↑ Rows 1–{sampleBoundary} are sent to the model as a sample · ↓ Rows {sampleBoundary + 1}–{tableRows.length} stay on our server. Only the sandbox reads them.
                                   </td>
                                 </tr>
                               )}
@@ -468,10 +547,10 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
             const code = visibleTypeScript(turn.typescript);
             const hasSandboxOutput = turn.output !== null && turn.output !== undefined;
             const jsonText = hasSandboxOutput ? formatJson(turn.output) : '';
-            const receipt = !turn.live ? receiptLine(turn) : '';
-            const callCount = turn.requests?.narrative ? 2 : (turn.requests?.code ? 1 : 0);
-            const step1Time = turn.timing?.codeMs ?? turn.codeMs;
-            const step2Time = turn.timing?.sandboxMs ?? turn.sandboxMs;
+            const receipt = !turn.live ? receiptParts(turn) : null;
+            const hasRequests = Boolean(turn.requests?.code || turn.requests?.narrative);
+            const stage1Time = turn.timing?.codeMs ?? turn.codeMs;
+            const stage2Time = turn.timing?.sandboxMs ?? turn.sandboxMs;
             const rowsUsed = turn.rowCount ?? dataset.rowCount;
             return (
               <article className="code-turn" key={`${turn.user}-${index}`}>
@@ -483,7 +562,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                       className="code-reask-btn"
                       onClick={() => focusFollowUp(turn.user)}
                     >
-                      Edit &amp; re-ask
+                      Edit and ask again
                     </button>
                   )}
                 </div>
@@ -493,26 +572,26 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                   <section
                     id={`code-turn-${index}-step-1`}
                     className="code-step"
-                    aria-label="Step 1: TypeScript written by the model"
+                    aria-label={`Stage 1: ${STAGE_TITLES.code}`}
                   >
                     <div className="code-step-head">
-                      <span className="code-step-badge">Step 1</span>
-                      <h3 className="code-ask-label">Model call 1 wrote TypeScript</h3>
-                      {Number.isFinite(step1Time) && !turn.live && (
-                        <span className="code-step-meta">{formatElapsed(step1Time)}</span>
+                      <span className="code-step-badge">Stage 1</span>
+                      <h2 className="code-ask-label">{STAGE_TITLES.code}</h2>
+                      {Number.isFinite(stage1Time) && !turn.live && (
+                        <span className="code-step-meta">{formatElapsed(stage1Time)}</span>
                       )}
                     </div>
                     <p className="code-step-caption">
-                      Prompted with the column names, category values, and 4 sample rows of <code>{dataset.constant}</code>.
+                      The model saw the column names, the category values, and 4 sample rows of <code>{dataset.constant}</code>. It never sees the full table.
                     </p>
                     {code ? (
                       <CodeFence
                         source={code}
                         writing={Boolean(turn.live && turn.livePhase === 'code')}
-                        status={turn.live ? askLabel(turn, true) : ''}
+                        status={turn.live ? liveStageLabel(turn) : ''}
                       />
                     ) : (
-                      <p className="code-running">Waiting for the first token from Model call 1…</p>
+                      <p className="code-running">Waiting for the model to start writing…</p>
                     )}
                   </section>
                 )}
@@ -521,14 +600,14 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                   <section
                     id={`code-turn-${index}-step-2`}
                     className="code-step"
-                    aria-label="Step 2: Running in the server sandbox"
+                    aria-label={`Stage 2: ${STAGE_TITLES.run}`}
                   >
                     <div className="code-step-head">
-                      <span className="code-step-badge">Step 2</span>
-                      <h3 className="code-ask-label">Our server is running the sandbox</h3>
+                      <span className="code-step-badge">Stage 2</span>
+                      <h2 className="code-ask-label">{STAGE_TITLES.run}</h2>
                     </div>
                     <p className="code-running">
-                      Running <code>analyze()</code> against all {rowsUsed} saved rows in a fresh Node sandbox (no network, no disk, 1s limit).
+                      Running <code>analyze()</code> on all {rowsUsed} saved rows in a fresh sandbox: no network, no disk, a 1-second limit.
                     </p>
                   </section>
                 )}
@@ -537,22 +616,22 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                   <section
                     id={`code-turn-${index}-step-2`}
                     className="decision-card code-sandbox-card"
-                    aria-label="Step 2: Sandbox JSON output"
+                    aria-label={`Stage 2: ${STAGE_TITLES.run}`}
                   >
                     <header className="decision-card-head">
                       <div className="code-step-head">
-                        <span className="code-step-badge">Step 2</span>
-                        <h2>Our server ran it and got JSON</h2>
+                        <span className="code-step-badge">Stage 2</span>
+                        <h2>{STAGE_TITLES.run}</h2>
                       </div>
                       <span className="code-meta-pill">
                         {rowsUsed} rows
-                        {formatSandboxMs(step2Time) ? ` · ${formatSandboxMs(step2Time)}` : ''}
+                        {formatSandboxMs(stage2Time) ? ` · ${formatSandboxMs(stage2Time)}` : ''}
                         {' · no network or disk'}
                       </span>
                     </header>
                     <pre className="code-json"><code>{jsonText}</code></pre>
                     <p className="code-step-caption">
-                      Only this JSON is sent to Model call 2. The second call never sees the CSV rows or the TypeScript.
+                      Our server ran the code and got this JSON. Only this JSON goes to the model for the write-up. It never sees the table rows or the code.
                     </p>
                   </section>
                 )}
@@ -561,15 +640,15 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                   <section
                     id={`code-turn-${index}-step-2`}
                     className="code-teaching"
-                    aria-label="Step 2: What the sandbox stopped"
+                    aria-label={`Stage 2: ${STAGE_TITLES.run}`}
                   >
                     <div className="code-step-head">
-                      <span className="code-step-badge is-warn">Step 2</span>
-                      <h2>The sandbox stopped the code</h2>
+                      <span className="code-step-badge is-warn">Stage 2</span>
+                      <h2>{STAGE_TITLES.run}</h2>
                     </div>
-                    <p>{turn.error}</p>
+                    <p><strong>The sandbox stopped the code.</strong> {turn.error}</p>
                     <p className="code-step-caption">
-                      The server runs <code>analyze()</code> inside a fresh Node VM with no network, no files, no code-from-strings, and a 1-second timeout.
+                      Our server runs <code>analyze()</code> in a fresh sandbox with no network, no files, no code built from text, and a 1-second limit.
                     </p>
                   </section>
                 )}
@@ -578,18 +657,18 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                   <section
                     id={`code-turn-${index}-step-3`}
                     className="decision-card code-narrative-card"
-                    aria-label="Step 3: Commentary written from the sandbox JSON"
+                    aria-label={`Stage 3: ${STAGE_TITLES.explain}`}
                   >
                     <header className="decision-card-head">
                       <div className="code-step-head">
-                        <span className="code-step-badge">Step 3</span>
-                        <h2>Model call 2 wrote the commentary</h2>
+                        <span className="code-step-badge">Stage 3</span>
+                        <h2>{STAGE_TITLES.explain}</h2>
                       </div>
                       {!turn.live && turn.markdownSource === 'model' && (
                         <span className="code-grounding-pill is-verified">Numbers checked against JSON</span>
                       )}
                       {!turn.live && turn.markdownSource === 'run' && (
-                        <span className="code-grounding-pill is-replaced">Draft replaced by server</span>
+                        <span className="code-grounding-pill is-replaced">Draft replaced by our server</span>
                       )}
                     </header>
                     <CodeAnswerBox
@@ -600,14 +679,14 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                     />
                     {!turn.live && turn.markdownSource === 'model' && (
                       <p className="code-grounding-note">
-                        <strong>Our check:</strong> Every number in the answer above came from the sandbox JSON or your question. Check whether the story still fits the counts.
+                        <strong>Our check:</strong> Every number in the write-up above came from the sandbox JSON or your question. Check whether the story still fits the numbers.
                       </p>
                     )}
                     {!turn.live && turn.markdownSource === 'run' && (
                       <p className="code-grounding-note is-warn">
                         <strong>Our check:</strong>{' '}
                         {turn.ungrounded?.length
-                          ? `Model call 2 wrote ${turn.ungrounded.length === 1 ? 'a number' : 'numbers'} not in the sandbox JSON or your question (${turn.ungrounded.join(', ')}), so our server replaced its draft with a table built only from that JSON.`
+                          ? `The model wrote ${turn.ungrounded.length === 1 ? 'a number' : 'numbers'} not in the sandbox JSON or your question (${turn.ungrounded.join(', ')}), so our server replaced its draft with a table built only from that JSON.`
                           : 'Our server built this table directly from the sandbox JSON.'}
                       </p>
                     )}
@@ -619,7 +698,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                 )}
 
                 {turn.stopped && (
-                  <p className="code-stopped-note">Stopped before this turn finished.</p>
+                  <p className="code-stopped-note">Stopped before this run finished.</p>
                 )}
 
                 <CodeFlowDiagram
@@ -629,27 +708,24 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                   onAdjustQuery={!turn.live && !atLimit ? () => focusFollowUp() : undefined}
                 />
 
-                {!turn.live && (receipt || callCount > 0) && (
+                {receipt && (
                   <footer className="code-turn-foot">
-                    {receipt && <p className="code-receipt">{receipt}</p>}
-                    {callCount > 0 && (
-                      <details className="code-disclosure">
-                        <summary>
-                          View what was sent ({callCount === 2 ? '2 model calls' : '1 model call'})
-                        </summary>
-                        <div className="code-disclosure-body">
-                          <RequestMessageList
-                            title="Call 1 · Write TypeScript"
-                            subtitle="Sees instructions, prior turns, column names, category values, and 4 sample rows"
-                            messages={turn.requests?.code}
-                          />
-                          <RequestMessageList
-                            title="Call 2 · Write the note"
-                            subtitle="Sees only the question and the sandbox JSON"
-                            messages={turn.requests?.narrative}
-                          />
-                        </div>
-                      </details>
+                    <Receipt {...receipt} />
+                    {hasRequests && (
+                      <ExactRequest
+                        note="Two requests, both sent by our server. The first asks for code and carries a sample of the table. The second asks for the write-up and carries only your question and the sandbox JSON. Keys and headers are added by our server and are never shown."
+                      >
+                        <RequestMessageList
+                          title="The code request"
+                          subtitle="Instructions, earlier questions, column names, category values, and 4 sample rows"
+                          messages={turn.requests?.code}
+                        />
+                        <RequestMessageList
+                          title="The write-up request"
+                          subtitle="Only the question and the sandbox JSON"
+                          messages={turn.requests?.narrative}
+                        />
+                      </ExactRequest>
                     )}
                   </footer>
                 )}
@@ -657,100 +733,14 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
             );
           })}
 
-          {atLimit ? (
-            <p className="decision-note" role="status">
-              This thread reached the {MAX_TURNS}-turn limit. Use Reset to pick a table and start a fresh thread.
-            </p>
-          ) : (
-            <section
-              ref={askSectionRef}
-              className={hasSettledTurn ? 'decision-card code-step4-card' : 'code-ask-wrap'}
-              aria-label={hasSettledTurn ? 'Step 4: Adjust the question and re-run' : 'Ask a question'}
-            >
-              {hasSettledTurn && (
-                <div className="code-step4-head">
-                  <div className="code-step-head">
-                    <span className="code-step-badge is-next">Step 4</span>
-                    <h2>Your turn — adjust the question</h2>
-                  </div>
-                  <p className="code-step-caption">
-                    Change the query or try a prompt below to prove nothing is pre-cooked: Model call 1 writes fresh TypeScript, our server runs it on all {dataset.rowCount} rows, and Model call 2 writes new commentary.
-                  </p>
-                </div>
-              )}
-
-              {hasSettledTurn && remainingFollowUps.length > 0 && (
-                <div className="code-followups" role="group" aria-label="Try changing the question">
-                  {remainingFollowUps.map((prompt) => (
-                    <button
-                      key={prompt}
-                      type="button"
-                      className="code-followup-chip"
-                      disabled={loading}
-                      onClick={() => ask(prompt)}
-                    >
-                      {prompt}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <form
-                className="code-ask"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  ask();
-                }}
-              >
-                <label htmlFor="code-ask">
-                  {hasSettledTurn ? 'Or write your own question about this table' : 'The question'}
-                  <textarea
-                    ref={askInputRef}
-                    id="code-ask"
-                    rows={3}
-                    value={draft}
-                    placeholder={hasSettledTurn ? 'Ask for a different filter, metric, or comparison…' : undefined}
-                    maxLength={2000}
-                    disabled={loading}
-                    onChange={(event) => setDraft(event.target.value)}
-                    onKeyDown={(event) => {
-                      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-                        event.preventDefault();
-                        ask();
-                      }
-                    }}
-                  />
-                </label>
-                <div className="code-ask-actions">
-                  <button
-                    type="submit"
-                    className="decision-run-button"
-                    disabled={loading || !draft.trim()}
-                  >
-                    {askLabel(lastTurn, loading)}
-                  </button>
-                  {loading && (
-                    <button
-                      type="button"
-                      className="code-stop-button"
-                      onClick={stop}
-                    >
-                      Stop
-                    </button>
-                  )}
-                  {!loading && (
-                    <span className="code-ask-hint">⌘↵ or Ctrl↵ to ask</span>
-                  )}
-                </div>
-              </form>
-            </section>
-          )}
+          {session.turns.length > 0 && askSection}
 
           {error && (
             <p className="decision-error" role="alert">{error}</p>
           )}
         </div>
       )}
+      <NextLab labId="analyze" onOpenLab={onOpenLab} onHome={onHome} />
     </div>
   );
 });
