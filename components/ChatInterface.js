@@ -1,8 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, useId } from 'react';
-
-// useLayoutEffect warns during SSR on React 18; the pages router renders this
-// component on the server, so fall back to useEffect there (it never runs anyway).
-const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+import { useState, useRef, useEffect, useCallback, useMemo, useId } from 'react';
 import Message from './Message';
 import CoachMark from './CoachMark';
 import ConversationExplainer, { CostFooter } from './ConversationExplainer';
@@ -31,6 +27,7 @@ import DecisionWorkbench from './DecisionWorkbench';
 import CodeWorkbench from './CodeWorkbench';
 import AgentWorkbench from './AgentWorkbench';
 import LandingOverview from './LandingOverview';
+import BrandMark from './BrandMark';
 
 // There is deliberately no "watch it be confidently wrong" chip. Every version
 // of that demo depends on the model being bad at something, and gpt-4o-mini is
@@ -147,7 +144,6 @@ export default function ChatInterface() {
   const panelId = useId();
   const messagesEndRef = useRef(null);
   const messagesContainerRef = useRef(null);
-  const chatContainerRef = useRef(null);
   const inFlightRef = useRef(false);
   const composerRef = useRef(null);
   const tokenizerStartedRef = useRef(false);
@@ -823,40 +819,15 @@ export default function ChatInterface() {
     followup = { kind: 'tools', label: 'Now give it the tool' };
   }
 
-  const followupKind = followup?.kind ?? null;
-
-  // The glass header and composer float over the transcript, so the scroller has
-  // to reserve their heights as padding. Measured, never hard-coded: the header
-  // wraps on narrow screens, the composer grows with the textarea up to
-  // COMPOSER_MAX_HEIGHT, and the two conditional strips (the legend's why-note,
-  // the follow-up chip row) come and go. Same ResizeObserver pattern as
-  // useAnchoredSurface, writing onto .chat-container. A layout effect, not a
-  // passive one: the measured values must land before the first paint, or the
-  // transcript is drawn once with the shell.css fallbacks and then jumps.
-  useIsomorphicLayoutEffect(() => {
-    const container = chatContainerRef.current;
-    if (!container) return undefined;
-    const targets = [
-      ['--header-h', document.querySelector('.chat-header')],
-      ['--why-h', document.querySelector('.chat-container > .why-note')],
-      ['--composer-h', document.querySelector('.message-form')],
-      ['--followup-h', document.querySelector('.chat-container > .prompt-chips')],
-    ];
-    const apply = () => {
-      targets.forEach(([name, el]) => {
-        if (el) container.style.setProperty(name, `${Math.ceil(el.getBoundingClientRect().height)}px`);
-        else container.style.removeProperty(name);
-      });
-    };
-    apply();
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(apply) : null;
-    targets.forEach(([, el]) => { if (el) observer?.observe(el); });
-    window.addEventListener('resize', apply);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', apply);
-    };
-  }, [legendWhyOpen, followupKind, mode]);
+  // On a phone the lab tabs share one row with the brand and Reset and scroll
+  // sideways; keep the current tab in view when the lab changes.
+  useEffect(() => {
+    const tab = document.querySelector('.mode-tab.is-active');
+    const strip = tab?.parentElement;
+    if (!tab || !strip || strip.scrollWidth <= strip.clientWidth) return;
+    const left = tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2;
+    strip.scrollTo({ left: Math.max(0, left), behavior: 'auto' });
+  }, [mode]);
 
   let coachTargetIndex = -1;
   let coach = null;
@@ -986,11 +957,14 @@ export default function ChatInterface() {
   return (
     <SamplingProvider value={samplingValue}>
     <div className="app-shell">
-      <div className="chat-container" ref={chatContainerRef}>
-        <header className={`chat-header glass${mode === 'home' ? ' is-home' : ''}`}>
+      <div className="chat-container">
+        <header className={`chat-header${mode === 'home' ? ' is-home' : ''}`}>
           {mode === 'home' ? (
             <div className="header-home-bar">
-              <span className="header-brand-mark">ChatProb</span>
+              <span className="header-brand-mark">
+                <BrandMark />
+                ChatProb
+              </span>
               <span className="header-home-meta">{MODE_SUBTITLE}</span>
             </div>
           ) : (
@@ -1003,8 +977,8 @@ export default function ChatInterface() {
                   aria-label="Back to ChatProb overview"
                   title="Overview of all four labs"
                 >
-                  <span className="header-brand-grid" aria-hidden="true">⊞</span>
-                  <span>ChatProb</span>
+                  <BrandMark />
+                  <span className="header-brand-name">ChatProb</span>
                 </button>
 
                 <div className="mode-tabs" role="tablist" aria-label="What you are looking at" aria-describedby="mode-subtitle">
@@ -1017,7 +991,8 @@ export default function ChatInterface() {
                     aria-controls="mode-panel-llm"
                     onClick={() => switchMode('llm')}
                   >
-                    Generate
+                    <span className="mode-tab-n" aria-hidden="true">1</span>
+                    <span className="mode-tab-label">Generate</span>
                   </button>
                   <button
                     type="button"
@@ -1028,7 +1003,8 @@ export default function ChatInterface() {
                     aria-controls="mode-panel-decision"
                     onClick={() => switchMode('decision')}
                   >
-                    Evaluate
+                    <span className="mode-tab-n" aria-hidden="true">2</span>
+                    <span className="mode-tab-label">Evaluate</span>
                   </button>
                   <button
                     type="button"
@@ -1039,7 +1015,8 @@ export default function ChatInterface() {
                     aria-controls="mode-panel-code"
                     onClick={() => switchMode('code')}
                   >
-                    Analyze
+                    <span className="mode-tab-n" aria-hidden="true">3</span>
+                    <span className="mode-tab-label">Analyze</span>
                   </button>
                   <button
                     type="button"
@@ -1050,7 +1027,8 @@ export default function ChatInterface() {
                     aria-controls="mode-panel-agent"
                     onClick={() => switchMode('agent')}
                   >
-                    Agent
+                    <span className="mode-tab-n" aria-hidden="true">4</span>
+                    <span className="mode-tab-label">Agent</span>
                   </button>
                 </div>
 
@@ -1058,7 +1036,7 @@ export default function ChatInterface() {
                   type="button"
                   onClick={handleResetClick}
                   disabled={!canReset}
-                  className={`refresh-button is-text glass-chip decision-reset${resetArmed ? ' is-armed' : ''}`}
+                  className={`refresh-button is-text decision-reset${resetArmed ? ' is-armed' : ''}`}
                   aria-label={RESET_ARIA_BY_MODE[mode]?.[resetArmed ? 1 : 0] || 'Reset'}
                 >
                   {resetArmed ? 'Reset?' : 'Reset'}
@@ -1095,7 +1073,7 @@ export default function ChatInterface() {
                     <button
                       ref={samplingButtonRef}
                       type="button"
-                      className="sampling-button glass-chip"
+                      className="sampling-button"
                       aria-expanded={panelOpen}
                       aria-controls={panelOpen ? panelId : undefined}
                       onClick={(e) => {
@@ -1131,7 +1109,7 @@ export default function ChatInterface() {
             </div>
           )}
         </header>
-        {mode === 'llm' && legendWhyOpen && <p className="why-note glass">{COACH_TEXT_COLOR}</p>}
+        {mode === 'llm' && legendWhyOpen && <p className="why-note">{COACH_TEXT_COLOR}</p>}
         {mode === 'home' && (
           <LandingOverview onSelectMode={handleHomeSelect} savedChatCount={messages.length} />
         )}
@@ -1167,7 +1145,7 @@ export default function ChatInterface() {
                     <button
                       key={prompt}
                       type="button"
-                      className="prompt-chip glass-chip"
+                      className="prompt-chip"
                       disabled={isLoading}
                       onClick={() => sendMessage(prompt, source)}
                     >
@@ -1241,10 +1219,10 @@ export default function ChatInterface() {
           <div ref={messagesEndRef} />
         </div>
         {mode === 'llm' && followup && (
-          <div className="prompt-chips glass" aria-label="Follow-up prompt">
+          <div className="prompt-chips" aria-label="Follow-up prompt">
             <button
               type="button"
-              className="prompt-chip glass-chip"
+              className="prompt-chip"
               disabled={isLoading}
               onClick={() => {
                 setFollowupsUsed((used) => ({ ...used, [followup.kind]: true }));
@@ -1264,7 +1242,7 @@ export default function ChatInterface() {
           </div>
         )}
         <form onSubmit={handleSubmit} className="message-form" hidden={mode !== 'llm'}>
-          <div className="composer-row glass">
+          <div className="composer-row">
             <textarea
               ref={composerRef}
               rows={1}
