@@ -243,6 +243,12 @@ export function useStreamFollow(nodeRef, { live = false } = {}) {
     wasLiveRef.current = live;
     clearTimeout(restTimerRef.current);
     if (live) {
+      // For the length of a run this file decides where the view sits. The
+      // browser's own scroll anchoring would pin the view to whatever the
+      // reader was looking at when they pressed (a chip at the foot of the
+      // last run) and carry them back down there as the new response lands.
+      const scroller = getScroller();
+      if (scroller) scroller.style.overflowAnchor = 'none';
       stateRef.current = begin(stateRef.current);
       run();
       return;
@@ -252,8 +258,12 @@ export function useStreamFollow(nodeRef, { live = false } = {}) {
     restTimerRef.current = setTimeout(() => {
       stateRef.current = rest(stateRef.current);
       run();
+      // Idle again: the browser keeps the reader's place (a rotated phone, a
+      // font that loads late).
+      const scroller = getScroller();
+      if (scroller) scroller.style.overflowAnchor = '';
     }, SETTLE_MS);
-  }, [live, run]);
+  }, [getScroller, live, run]);
 
   // Watch size, not messages: anything that changes the height of the
   // content (streamed text, a late panel, a card) or of the view.

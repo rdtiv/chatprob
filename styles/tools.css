@@ -122,6 +122,11 @@
   color: var(--ink-2);
 }
 
+/* One line about that request: how it relates to the one sent by hand. */
+.tool-request-note {
+  margin: 0 0 10px;
+}
+
 /* The reply sits in the stage card: the bubble's own frame is dropped. */
 .tools-stage .message {
   margin: 0;

@@ -1,0 +1,436 @@
+/* Call: one request to an API and the data that comes back. Two panes side
+   by side, "You send" and "Comes back". The column, the run button, the
+   receipt and the chips come from the shared lab template; the verdict box
+   from tools.css. Cross-file source order is load-bearing: keep the @import
+   order in globals.css. */
+
+/* The blank of a request, wherever a request is shown: the editable one
+   here, and the one the model filled in at stage 3 of the Tools lab. */
+.request-blank {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+mark.request-blank {
+  font: inherit;
+}
+
+.call-panes {
+  display: grid;
+  /* The request gets the wider half, so the address and its blank sit on
+     one line for a city of ordinary length. */
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+/* Sent twice: the request across the top, the two responses side by side. */
+.call-panes.is-twice {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.call-send,
+.call-back {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.call-panes.is-twice .call-back {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.call-pane {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.call-pane-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.call-pane-head h3 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+
+.call-pane-kind,
+.call-status {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.call-status {
+  font-variant-numeric: tabular-nums;
+}
+
+.call-status-words {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.call-response.is-found .call-status-words {
+  color: var(--ok);
+}
+
+.call-response.is-failed .call-status-words,
+.call-response.is-rejected .call-status-words,
+.call-response.is-not-found .call-status-words,
+.call-response.is-limited .call-status-words {
+  color: var(--danger);
+}
+
+/* The request: a method, an address, and the blank, on one line that wraps
+   as whole pieces on a narrow screen. */
+.call-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0;
+  padding: 16px 18px 12px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.call-method {
+  color: var(--ink-3);
+}
+
+.call-address {
+  /* The address reads as one unbroken run up to the blank. */
+  margin-right: -8px;
+  white-space: nowrap;
+}
+
+/* Each part of the address is underlined in the way its row in the legend
+   below is, so the two can be matched without relying on color. */
+.call-part {
+  padding-bottom: 1px;
+}
+
+.call-part.is-where {
+  border-bottom: 2px solid var(--ink-3);
+}
+
+.call-part.is-what {
+  border-bottom: 2px dotted var(--ink-3);
+}
+
+.call-blank {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  border: 1px solid var(--accent-line);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+
+.call-blank:hover:not(:read-only) {
+  border-color: var(--accent-text);
+}
+
+.call-blank:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.call-blank:read-only {
+  opacity: 0.7;
+}
+
+.call-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0 18px 16px;
+}
+
+.call-parts > div {
+  display: grid;
+  grid-template-columns: 11.5em minmax(0, 1fr);
+  gap: 2px 12px;
+  align-items: baseline;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+.call-parts dt {
+  color: var(--ink-3);
+}
+
+.call-parts dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.call-parts code {
+  font-size: var(--fs-xs);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.call-parts .is-where code {
+  border-bottom: 2px solid var(--ink-3);
+}
+
+.call-parts .is-what code {
+  border-bottom: 2px dotted var(--ink-3);
+}
+
+.call-parts code.request-blank {
+  color: var(--accent-text);
+}
+
+.call-pane-note {
+  margin: 0;
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+/* The run button sits under the request, so the response landing beside it
+   (or under it on a phone) never moves it. */
+.call-actions {
+  margin: 0;
+}
+
+.call-send .lab-exact {
+  margin-top: -8px;
+}
+
+/* --- Comes back ------------------------------------------------------------ */
+
+/* The blank was changed after the last send: the response is for the old
+   value. A dashed outline and one line say so. */
+.call-stale {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r-card);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.call-panes.is-twice .call-stale {
+  grid-column: 1 / -1;
+}
+
+.call-back.is-stale .call-pane {
+  border-style: dashed;
+  border-color: var(--line-2);
+}
+
+.call-waiting {
+  margin: 0;
+  padding: 16px 18px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+/* The data as a table a person reads: the name of each value, then the
+   value. */
+.call-table {
+  margin: 0;
+  padding: 6px 18px;
+}
+
+.call-table > div {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 0;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+}
+
+.call-table > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.call-table dt {
+  color: var(--ink-3);
+}
+
+.call-table dd {
+  margin: 0;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.call-aside {
+  margin: 0;
+  padding: 0 18px 12px;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.call-said {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 18px;
+}
+
+.call-said-label {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.call-said-text {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.call-failed {
+  margin: 14px 18px;
+}
+
+.call-raw {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0 18px 4px;
+}
+
+.call-raw-panel {
+  align-self: stretch;
+  padding-bottom: 12px;
+}
+
+.call-code {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--wash);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.call-raw-note {
+  margin: 8px 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+/* Sent twice, and the same both times. */
+.call-compare.is-same {
+  border-color: var(--ok-line);
+  background: var(--ok-soft);
+}
+
+.call-compare.is-same .tools-verdict-title {
+  color: var(--ok);
+}
+
+.call-compare.is-different {
+  border-color: var(--danger-line);
+  background: var(--danger-soft);
+}
+
+.call-compare.is-different .tools-verdict-title {
+  color: var(--danger);
+}
+
+/* What just happened, in three numbered lines. */
+.call-learn {
+  list-style: none;
+  counter-reset: call-learn;
+  margin: 16px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.call-learn li {
+  counter-increment: call-learn;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-md);
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.call-learn li::before {
+  content: counter(call-learn);
+  padding-top: 3px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+
+.call-learn strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+@media (max-width: 760px) {
+  .call-panes,
+  .call-panes.is-twice .call-back {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 16px keeps a phone from zooming the page when the blank is tapped. */
+  .call-blank {
+    font-size: var(--fs-md);
+  }
+}
+
+@media (max-width: 480px) {
+  .call-parts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .call-parts {
+    gap: 10px;
+  }
+}
