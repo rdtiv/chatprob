@@ -33,10 +33,11 @@ export default function LabIntro({ labId, compact = false }) {
   if (compact) {
     return (
       <header ref={rootRef} className="lab-intro is-compact">
-        <p className="lab-eyebrow">
+        {/* Still the page's top heading once the big title is gone. */}
+        <h1 className="lab-eyebrow">
           {labEyebrow(labId)}
           <span className="lab-eyebrow-kicker"> · {lab.kicker}</span>
-        </p>
+        </h1>
         <LabStrip labId={labId} compact />
       </header>
     );

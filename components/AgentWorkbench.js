@@ -30,6 +30,7 @@ import ExampleCards from './lab/ExampleCards';
 import LabCrumb from './lab/LabCrumb';
 import ExampleHead from './lab/ExampleHead';
 import RunButton from './lab/RunButton';
+import { createStartGuard } from '../lib/startGuard';
 import Receipt from './lab/Receipt';
 import ExactRequest from './lab/ExactRequest';
 import ChangeSomething from './lab/ChangeSomething';
@@ -408,9 +409,11 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
     setSession((prev) => resetAgentToPicker(prev));
   }, [resetSignal, abortActive]);
 
+  const [allowStart] = useState(() => createStartGuard());
   const executeRun = useCallback(async (taskText, maxStepsValue) => {
     const trimmed = taskText.trim();
     if (!trimmed) return;
+    if (!allowStart()) return;
 
     abortActive();
     const controller = new AbortController();
@@ -469,7 +472,7 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
         abortRef.current = null;
       }
     }
-  }, [abortActive]);
+  }, [abortActive, allowStart]);
 
   // Open the chosen example ready for reading and editing. Nothing runs
   // until the visitor presses the run button.
@@ -913,6 +916,9 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
                 label: chip.label,
                 onClick: () => executeRun(session.task, chip.maxSteps),
               }))}
+              // The chips re-run the goal in the box; with the box empty
+              // there is nothing to run, the same as the main button.
+              disabled={!session.task.trim()}
               note="Each chip changes the step limit and runs the same goal again. You can also edit the goal above."
             />
           )}

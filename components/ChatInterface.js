@@ -12,7 +12,7 @@ import { SamplingProvider } from './SamplingContext';
 import { loadTokenizer } from '../lib/tokenizer';
 import { TEMP_DEFAULT, TOP_P_DEFAULT, PENALTY_DEFAULT, BORING_SEED } from '../lib/sampling';
 import { pruneForStorage } from '../lib/persistence';
-import { abortedFields, abortedTurn } from '../lib/abortedTurn';
+import { abortedCompletions, abortedFields, abortedTurn } from '../lib/abortedTurn';
 import { buildOutboundMessages, KEEP_ALL, KEEP_TURNS_DEFAULT } from '../lib/contextWindow';
 import { knowledgeCutoff } from '../lib/modelFacts';
 import { formatTokenSummary, offeredTools, selectedReplyTokens } from '../lib/usage';
@@ -27,6 +27,7 @@ import {
   labCountWord,
   labDocumentTitle,
   labFor,
+  labEyebrow,
   modeFromQuery,
   queryForMode,
   resetLabels,
@@ -577,7 +578,7 @@ export default function ChatInterface() {
         const last = prev[prev.length - 1];
         if (!last) return prev;
         const { isStreaming, ...partialFlushed } = last;
-        const completions = (partialFlushed.completions || []).map((c) => ({ ...c, text: c.text.trim() }));
+        const completions = abortedCompletions(partialFlushed.completions);
         // Unlike finalizeSuccess, do NOT strip earlier turns' echoedMessages:
         // the aborted turn has no usable disclosure of its own (usage is null),
         // so stripping here would leave no viewable request anywhere.
@@ -720,7 +721,9 @@ export default function ChatInterface() {
       const nextPath = `${url.pathname}${url.search}${url.hash}`;
       const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (nextPath !== currentPath) {
-        window.history.pushState({ ...(window.history.state || {}) }, '', nextPath);
+        // Next's router reads `url` and `as` from each entry when the visitor
+        // goes back or forward, so every entry must carry its own address.
+        window.history.pushState({ ...(window.history.state || {}), url: nextPath, as: nextPath }, '', nextPath);
       }
     } catch {
       // ignore history errors in non-browser contexts
@@ -872,13 +875,19 @@ export default function ChatInterface() {
   const sessionBilled = sessionSeries[sessionSeries.length - 1] || 0;
   const assistantTurnsWithUsage = messages.filter((item) => item.role === 'assistant' && item.usage);
   const lastAssistant = assistantTurnsWithUsage[assistantTurnsWithUsage.length - 1] || null;
+  // The receipt and the exact request sit under the newest reply. When that
+  // reply failed there is nothing true to show there: the last numbers on
+  // hand belong to an earlier turn.
+  const newestMessage = messages[messages.length - 1] || null;
+  const lastTurnFailed = Boolean(newestMessage && newestMessage.role === 'assistant' && newestMessage.error);
   const prevAssistant = assistantTurnsWithUsage.length > 1
     ? assistantTurnsWithUsage[assistantTurnsWithUsage.length - 2]
     : null;
   const lastIn = roundPrompt(lastAssistant, 'first');
   const prevIn = roundPrompt(prevAssistant, 'first');
   const toolRoundIn = lastAssistant?.usage?.rounds?.length > 1 ? roundPrompt(lastAssistant, 'last') : null;
-  const sentThisTurn = formatTokenSummary(lastAssistant?.usage) ?? '—';
+  // After a failed turn the newest numbers on hand are the previous turn's.
+  const sentThisTurn = lastTurnFailed ? 'No reply came back' : formatTokenSummary(lastAssistant?.usage) ?? '—';
 
   const forgetting = useMemo(
     () => buildOutboundMessages(messages, sampling.keepTurns),
@@ -1139,7 +1148,12 @@ export default function ChatInterface() {
                 index={activeExampleIndex}
                 total={GENERATE_EXAMPLES.length}
               />
-              {activeExample && <ExampleHead title={activeExample.title} blurb={activeExample.blurb} />}
+              {/* The big lab title is gone once a conversation is open;
+                  this keeps a top heading on the page for screen readers. */}
+              <h1 className="sr-only">{labEyebrow('generate')} · {labFor('generate')?.kicker}</h1>
+              {activeExample && (
+                <ExampleHead title={activeExample.title} blurb={activeExample.blurb} />
+              )}
             </div>
           )}
           {messages.flatMap((message, index) => {
@@ -1200,7 +1214,7 @@ export default function ChatInterface() {
               <span />
             </div>
           )}
-          {hasConversation && !isLoading && (receipt || exactRequestReady) && (
+          {hasConversation && !isLoading && !lastTurnFailed && (receipt || exactRequestReady) && (
             <div className="lab-after">
               {receipt && <Receipt {...receipt} />}
               {exactRequestReady && (

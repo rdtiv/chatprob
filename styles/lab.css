@@ -208,6 +208,8 @@
 
 .lab-example-heading {
   margin: 0;
+  /* Focused by script when an example opens; it is not a control. */
+  outline: none;
   font-size: var(--fs-xl);
   line-height: 1.2;
   letter-spacing: -0.015em;

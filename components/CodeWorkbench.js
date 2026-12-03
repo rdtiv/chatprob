@@ -26,6 +26,7 @@ import ExampleCards from './lab/ExampleCards';
 import LabCrumb from './lab/LabCrumb';
 import ExampleHead from './lab/ExampleHead';
 import RunButton from './lab/RunButton';
+import { createStartGuard } from '../lib/startGuard';
 import Receipt from './lab/Receipt';
 import ExactRequest from './lab/ExactRequest';
 import ChangeSomething from './lab/ChangeSomething';
@@ -235,11 +236,13 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
     });
   }, []);
 
+  const [allowStart] = useState(() => createStartGuard());
   const ask = async (overrideMessage = null) => {
     if (!dataset) return;
     const raw = typeof overrideMessage === 'string' ? overrideMessage : draft;
     const message = raw.trim();
     if (!message || loading || atLimit) return;
+    if (!allowStart()) return;
     if (session.turns.length) {
       const follow = noteFollowUp(session, dataset.id);
       if (!follow.ok) {
@@ -573,7 +576,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                   >
                     <div className="code-step-head">
                       <span className="code-step-badge">Stage 1</span>
-                      <h3 className="code-ask-label">{STAGE_TITLES.code}</h3>
+                      <h2 className="code-ask-label">{STAGE_TITLES.code}</h2>
                       {Number.isFinite(stage1Time) && !turn.live && (
                         <span className="code-step-meta">{formatElapsed(stage1Time)}</span>
                       )}
@@ -601,7 +604,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                   >
                     <div className="code-step-head">
                       <span className="code-step-badge">Stage 2</span>
-                      <h3 className="code-ask-label">{STAGE_TITLES.run}</h3>
+                      <h2 className="code-ask-label">{STAGE_TITLES.run}</h2>
                     </div>
                     <p className="code-running">
                       Running <code>analyze()</code> on all {rowsUsed} saved rows in a fresh sandbox: no network, no disk, a 1-second limit.

@@ -63,6 +63,7 @@ export function useAnchoredSurface({ ref, isSheet, anchor, remeasureKey }) {
     if (isSheet) {
       card.style.top = '';
       card.style.left = '';
+      card.style.overflowY = '';
       return;
     }
     const apply = () => {
@@ -71,16 +72,25 @@ export function useAnchoredSurface({ ref, isSheet, anchor, remeasureKey }) {
       // the card, and a remeasure that lands mid-animation (mode toggle, a
       // sheet/popover flip) would otherwise read the shrunken box and misplace
       // the card by a few px. offsetWidth/Height ignore transforms.
-      const rect = { width: card.offsetWidth, height: card.offsetHeight };
       const viewportWidth = window.innerWidth;
       const padding = 12;
       const header = document.querySelector('.chat-header');
-      const form = document.querySelector('.message-form');
       const chromeBottom = header?.getBoundingClientRect().bottom ?? 0;
       const topSafe = Math.max(padding, chromeBottom + 8);
-      const bottomSafe = form
-        ? form.getBoundingClientRect().top - 8
-        : window.innerHeight - 80;
+      // Stay above whatever is docked under the transcript: the "Now change
+      // something" strip when it is showing, otherwise the composer.
+      const bottomSafe = dockedTop(window.innerHeight - 80) - 8;
+      // On a short window the card may not fit between the header and the
+      // dock; cap it there and let it scroll inside rather than cover the
+      // chips and the send button. Measure the natural height first.
+      card.style.maxHeight = '';
+      card.style.overflowY = '';
+      const room = Math.max(160, Math.floor(bottomSafe - topSafe));
+      if (card.offsetHeight > room) {
+        card.style.maxHeight = `${room}px`;
+        card.style.overflowY = 'auto';
+      }
+      const rect = { width: card.offsetWidth, height: card.offsetHeight };
 
       // Prefer below the token so the card does not cover the header.
       let top = anchor.y + 20;
@@ -118,7 +128,8 @@ export function useAnchoredSurface({ ref, isSheet, anchor, remeasureKey }) {
   useEffect(() => {
     if (!isSheet) {
       const card = ref.current;
-      if (card) { card.style.bottom = ''; card.style.maxHeight = ''; }
+      // maxHeight belongs to the popover effect above in this mode.
+      if (card) card.style.bottom = '';
       return undefined;
     }
     const vv = window.visualViewport;

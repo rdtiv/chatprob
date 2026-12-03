@@ -133,7 +133,9 @@
   font-size: var(--fs-xs);
   line-height: 1.55;
   color: var(--ink);
-  white-space: pre;
+  /* Wrap long lines: the request should read top to bottom, not sideways. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .request-echo-message.is-replayed {

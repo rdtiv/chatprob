@@ -33,6 +33,7 @@ import ExampleCards from './lab/ExampleCards';
 import LabCrumb from './lab/LabCrumb';
 import ExampleHead from './lab/ExampleHead';
 import RunButton from './lab/RunButton';
+import { createStartGuard } from '../lib/startGuard';
 import Receipt from './lab/Receipt';
 import ExactRequest from './lab/ExactRequest';
 import ChangeSomething from './lab/ChangeSomething';
@@ -407,9 +408,11 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
 
   // `nextTicket` is the text to score when a chip has just changed it: the
   // state update has not landed yet, so the chip hands the new text over.
+  const [allowStart] = useState(() => createStartGuard());
   const run = async (nextTicket = null) => {
     const sending = nextTicket ?? ticket;
     if (!scenario || !sending) return;
+    if (!allowStart()) return;
     const resolved = resolveScenarioState(scenario, sending, false);
     if (!resolved.ok) {
       abortRef.current?.abort();
