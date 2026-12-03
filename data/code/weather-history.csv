@@ -1,0 +1,91 @@
+date,city,high_f,low_f,conditions
+2026-06-21,Denver,83,56,clear
+2026-06-22,Denver,86,57,clear
+2026-06-23,Denver,84,58,partly cloudy
+2026-06-24,Denver,77,55,storm
+2026-06-25,Denver,79,53,partly cloudy
+2026-06-26,Denver,85,55,clear
+2026-06-27,Denver,88,58,clear
+2026-06-28,Denver,89,60,partly cloudy
+2026-06-29,Denver,81,57,rain
+2026-06-30,Denver,82,55,partly cloudy
+2026-07-01,Denver,87,58,clear
+2026-07-02,Denver,90,61,clear
+2026-07-03,Denver,91,56,clear
+2026-07-04,Denver,89,62,partly cloudy
+2026-07-05,Denver,84,59,storm
+2026-07-06,Denver,83,57,cloudy
+2026-07-07,Denver,86,58,partly cloudy
+2026-07-08,Denver,90,61,clear
+2026-07-09,Denver,92,63,clear
+2026-07-10,Denver,94,65,clear
+2026-07-11,Denver,91,64,partly cloudy
+2026-07-12,Denver,85,60,storm
+2026-07-13,Denver,80,58,rain
+2026-07-14,Denver,84,57,partly cloudy
+2026-07-15,Denver,88,59,clear
+2026-07-16,Denver,91,62,clear
+2026-07-17,Denver,93,64,clear
+2026-07-18,Denver,92,65,partly cloudy
+2026-07-19,Denver,88,54,clear
+2026-07-20,Denver,86,60,partly cloudy
+2026-07-21,Denver,82,58,storm
+2026-07-22,Denver,85,57,partly cloudy
+2026-07-23,Denver,89,60,clear
+2026-07-24,Denver,92,63,clear
+2026-07-25,Denver,93,65,clear
+2026-07-26,Denver,90,62,partly cloudy
+2026-07-27,Denver,86,60,cloudy
+2026-07-28,Denver,83,59,rain
+2026-07-29,Denver,84,57,partly cloudy
+2026-07-30,Denver,89,57,clear
+2026-07-31,Denver,91,61,clear
+2026-08-01,Denver,93,64,clear
+2026-08-02,Denver,94,66,clear
+2026-08-03,Denver,89,62,storm
+2026-08-04,Denver,85,59,partly cloudy
+2026-08-05,Denver,87,60,clear
+2026-08-06,Denver,90,62,clear
+2026-08-07,Denver,92,64,clear
+2026-08-08,Denver,91,63,partly cloudy
+2026-08-09,Denver,86,61,cloudy
+2026-08-10,Denver,82,58,storm
+2026-08-11,Denver,84,57,partly cloudy
+2026-08-12,Denver,87,58,clear
+2026-08-13,Denver,89,60,clear
+2026-08-14,Denver,91,62,clear
+2026-08-15,Denver,90,61,partly cloudy
+2026-08-16,Denver,88,60,partly cloudy
+2026-08-17,Denver,89,61,clear
+2026-08-18,Denver,92,64,clear
+2026-08-19,Denver,95,67,clear
+2026-08-20,Denver,97,69,hot
+2026-08-21,Denver,98,70,hot
+2026-08-22,Denver,100,72,hot
+2026-08-23,Denver,101,73,hot
+2026-08-24,Denver,99,71,hot
+2026-08-25,Denver,98,70,hot
+2026-08-26,Denver,97,69,hot
+2026-08-27,Denver,91,64,partly cloudy
+2026-08-28,Denver,84,60,storm
+2026-08-29,Denver,81,56,cloudy
+2026-08-30,Denver,83,55,partly cloudy
+2026-08-31,Denver,85,52,clear
+2026-09-01,Denver,86,57,clear
+2026-09-02,Denver,84,56,partly cloudy
+2026-09-03,Denver,80,54,cloudy
+2026-09-04,Denver,76,53,rain
+2026-09-05,Denver,78,51,partly cloudy
+2026-09-06,Denver,82,53,clear
+2026-09-07,Denver,84,53,clear
+2026-09-08,Denver,83,55,partly cloudy
+2026-09-09,Denver,79,53,cloudy
+2026-09-10,Denver,75,51,rain
+2026-09-11,Denver,77,49,partly cloudy
+2026-09-12,Denver,80,51,clear
+2026-09-13,Denver,82,52,clear
+2026-09-14,Denver,79,51,partly cloudy
+2026-09-15,Denver,76,50,cloudy
+2026-09-16,Denver,74,49,partly cloudy
+2026-09-17,Denver,73,50,cloudy
+2026-09-18,Denver,71,52,mild
