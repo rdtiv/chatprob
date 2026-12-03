@@ -1,0 +1,41 @@
+# Call
+
+Lab 1 of 6. Open it at `/?mode=call`.
+
+An API call is a question one program asks another, in a strict format. The answer comes back as data, not as prose. No language model is involved in this lab, which is the point: you see what ordinary software does before a model enters the picture.
+
+**The catch: Exact ≠ flexible.** The program answers only the question it was built for, and only when the question is filled in exactly.
+
+## Try it
+
+1. Pick **Get Denver's weather**. The request is on screen as an address with one blank: `GET /api/call/weather?city=Denver`. Under it, each part is named: where it goes, what you are asking for, and the blank you filled in.
+2. Press **Send the request**. The response has a status code (`200` means it worked), the time it took, and six labeled fields: Place, Conditions, Temperature, Feels like, Wind and Humidity. **See the raw data** shows the same answer as JSON, the text format programs use for labeled data.
+3. Press **Send it again**. The fields come back in the same shape. That is the difference from lab 2, where the same prompt gets three different replies.
+4. Under **Now change something**, try **Misspell the city**. The status changes to `404` and the response says nothing was found. The program did not guess what you meant.
+5. Try **Ask "Do I need an umbrella?"**. The program has no blank for a question in plain English, so it cannot answer one. A language model can, which is where lab 2 starts.
+
+The other three examples make the same points one at a time: **Ask twice**, **Ask for a city that isn't real** and **Ask in plain English**.
+
+The receipt line reads `No model involved · status 200 in 94 ms · free`. Your time will differ.
+
+## What the status codes mean here
+
+| Status | Meaning in this lab |
+| --- | --- |
+| `200` | Found. The data is in the response. |
+| `400` | The blank was left empty, was too long, or was not in the form the program expects. |
+| `404` | The form was fine, but there is no such city or order. |
+| `405` | The request was not a `GET`. These two addresses only answer `GET`. |
+| `429` | Too many requests in a minute. Wait and send again. |
+| `502` | The weather service our server asks did not answer properly. |
+| `503` | The weather key is not set on the server. |
+
+## For maintainers
+
+- **Routes.** `GET /api/call/weather?city=` and `GET /api/call/order?id=`, in `pages/api/call/`. Both hand the work to `lib/callApi.js`. Each takes one blank and no body.
+- **Response shape.** Success is `{ ok: true, data }`. Failure is `{ ok: false, error: { code, message } }`. The status code and the shape always agree.
+- **Weather.** Real, from WeatherAPI.com, through `lib/weather.js`. It needs `WEATHER_API_KEY`. An answer for one city is kept for ten minutes, so asking twice does not call the service twice. A city is 2 to 60 characters and at most five words.
+- **Orders.** Made up, from `lib/agentData.js`, the same records the Agent lab reads. An id is `ORD-` and four digits, matched exactly: `ord-7712` is a `400`.
+- **Limits.** One address may send 30 requests a minute, and one server instance makes at most 60 real weather lookups a minute. Both counts live in memory, so they are a courtesy and not real protection. The comment headed "ABUSE LIMITS" in `lib/callApi.js` says what real protection would need.
+- **Screen.** `components/CallWorkbench.js`. The examples, the labeled parts of the request and the reading of a response are in `lib/callLab.js`.
+- **Tests.** `lib/callApi.test.js` and `lib/callLab.test.js`.

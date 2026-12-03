@@ -1,38 +1,45 @@
-# Evaluate
+# Decide
 
-The other tab. Not a chat, and not a second copy of Generate.
+Lab 4 of 6. Open it at `/?mode=decide`. Older links that say `evaluate` or `decision` open the same lab.
 
-**Generate** is where large language models (LLMs) write token by token. It samples the next token and shows you the draw: logprobs, three replies, temperature. That path is `POST /api/chat`, OpenAI Chat Completions, and it stays off the AI Gateway and off Edge because those drop logprobs. It needs `OPENAI_API_KEY`. The chip on that tab is **Likely ≠ true.**
+A decision model does not write. It reads one situation, such as a support ticket, and gives every option you listed a score. Then your own rules decide what happens next.
 
-**Evaluate** asks typed questions about one shared state and gets probabilities back. There is no prose. The model is Jev, TypeSafe's System One model, called as `typesafe-ai/jev` through the AI SDK's `experimental_evaluate` in `POST /api/evaluate`. It needs `AI_GATEWAY_API_KEY`, or Gateway OIDC when Vercel already injects a token. A missing key is an error after Run. It does not take down Generate, and it is not a line on the tab when the key is present. The chip is **Scores ≠ answers**.
+**The catch: A score ≠ a decision.** A high score can still point to the wrong queue. The model scores the options you wrote; where to draw the line is yours.
 
-## Four situations
+## Try it
 
-Evaluate opens on four cards. Nothing is expanded until you pick one. The card fades open into the text you are about to judge. **Run this judgment** posts that text as `state` plus the situation id. While the judgment is in flight the text and the lines are locked. When the probabilities land, the text stays read-only for a moment, then you can edit it. **Reset**, top-right, is two clicks, same as Generate. It returns to the four cards, restores the default lines, and aborts a judgment that has not come back yet.
+1. Pick **Can't get in**. A support ticket opens: someone is locked out after a password reset and has a trip tomorrow.
+2. Press **Score it**. Three question cards fill in, one for each kind of question this model answers.
 
-A body with no situation id and no `state` still judges the first card, the canned lockout ticket. A `state` that fails that situation’s shape check is a 400 and is not silently replaced. A body that includes `questions` is a 400. The question list is chosen on the server from the situation id, so the route is not an open proxy for a schema the browser sends.
+| Card | Kind of question | What comes back |
+| --- | --- | --- |
+| Queue | Pick one | A share for each of four teams, adding up to 100%. The largest is the pick, for example "Picked account · 99.0%". |
+| Severity | Rate on a scale | A share for each level from 0 to 3, and one number between them, for example "Score 2.03 of 3". |
+| Refund asked | Yes or no | One number: "Chance of yes: 3.0%. Low is a clear no. High is a clear yes." |
 
-After a judgment is on screen, the header adds a line about editing and running again. On a ticket that line is “Edit the subject or message, then run again.” On the plant mail it names the subject or body. On the weather question it names the question. Idle, loading, and Reset (no result) hide that line. It stays in the browser and is not part of `state`.
+3. Look at **Where you would draw the line**. For this ticket, four lines turn the scores into one outcome: Auto, Escalate or Reject. Drag one. The outcome can change, and nothing is sent to the model, because these are your rules applied to scores you already have.
+4. Under **Now change something**, press **Add a refund request**. One sentence is added to the ticket and it is scored again. Watch "Chance of yes" rise.
+5. Edit the subject or the message yourself and press **Score it again**.
 
-The cards, in order:
+The other examples are **Cancel my plan**, a ticket that is hard to read, **Parts came back**, a piece of mail with different questions, and **Should we call the tool?**, which asks the decision model the question behind lab 3: does this need a live lookup.
 
-1. **Can’t get in.** Subject “Can’t sign in after password reset.” Locked out after a password reset, a trip tomorrow, no refund ask, family plan, three earlier tickets. Questions: queue (billing, technical, account, other), severity on a four-step rubric, and whether they asked for money back.
-2. **Cancel my plan.** Subject “Please cancel my plan.” They want out, or a pause, or a double charge fixed, and it is hard to tell. Same three questions.
-3. **Parts came back.** Inbound mail, not a form. From `ops@customerco.example`, subject “Returned cartons from last week’s shipment,” body about open cartons on the dock. No person and no customer name in that note. Questions: which desk (quality, sales-credit, ops-shipping, unclear), severity, whether this is a repeat return, and whether they want a credit rather than a remake.
-4. **Should we call the tool?** “What’s the weather in Denver right now?” Questions: does a fair answer need a live look, and is the next move memory, the tool, or a refusal.
+## What to notice
 
-Choice, score, and boolean are the three shapes. In TypeSafe's API the boolean primitive is called noul. The SDK names it `boolean`. The number is P(true): 0.98 is a strong yes, 0.02 is a strong no, 0.50 is even odds. It is not "confidence."
+- **No sentences come back.** There is no reply to read, only scores, so there is nothing to color.
+- **It is fast.** The receipt reads, for example, `typesafe-ai/jev · 677 ms · 538 in · 78 out · ≈ 1/443 of a cent at list price`. Under it: "677 ms — a chat reply usually takes seconds because it writes tokens."
+- **A threshold is a rule, not a fact.** The default lines are 0.40 to reject a queue, 0.75 to route one without a person, level 2 to escalate on severity, and 0.80 to call a refund request a clear yes. Whether those are the right numbers is something you would learn from many tickets with known answers, not from this one.
+- **The questions are fixed.** Open **See the exact request**: it holds the model name, the situation (`state`) and the list of questions with their options. You can change the situation. The questions come from our server.
 
-Choice and score may also carry a separate confidence in `providerMetadata.typesafe.confidence`. That statistic says how peaked the distribution is. The playground does not read it.
+The Queue and Severity cards have a small **details** link that shows a second number, confidence. It measures how much one option stands out from the rest, and the lines ignore it.
 
-## The lines
+## For maintainers
 
-Auto, escalate, and reject are sliders in the browser over the probabilities that already came back. Dragging them does not send another request. They are there so you can see a threshold policy as a thing your code would own, not as something the model decided. Scores ≠ answers: you wrote the options, and a high probability on one of them can still be the wrong queue. Calibration is what you would learn by running many labeled tickets, not by trusting this one.
-
-Latency is the route's own clock, shown as a chip and as `{elapsed} — a chat reply usually takes seconds because it writes tokens.` Under a second the elapsed is milliseconds, the same formatter as the chip. The sentence appears only after a result that includes that clock. The two coach lines are “Context in. Probabilities out. No tokens generated.” and “A high score can still be the wrong queue — same honesty as Likely ≠ true.” The header chip still says Scores ≠ answers. Cost is the gateway's reported cost when the response includes one, otherwise the published list price for Jev ($0.042 per 1M input tokens; output tokens are not charged), labelled as a list price.
-
-## What this route is not
-
-`experimental_evaluate` is the app path. Do not point Evaluate at an OpenAI-compatible chat completions URL. Do not invent `POST …/v1/evaluate`.
-
-TypeSafe's REST, if you are calling it from ops tooling rather than from this app, is `POST https://ai-gateway.vercel.sh/typesafe/v1/systemone`.
+- **Route.** `POST /api/evaluate`, in `pages/api/evaluate.js`. The route kept its old name when the lab became Decide. It allows 30 seconds.
+- **Model.** `typesafe-ai/jev`, reached through the `experimental_evaluate` function of the `ai` package and the Vercel AI Gateway. It needs `AI_GATEWAY_API_KEY`; on Vercel, the project's gateway sign-in (OIDC) works instead. This is not a chat model, so do not point the route at a chat address.
+- **What the page sends.** An example id and the text on screen as `state`. Our server picks the questions from the id. A body that carries its own `questions` is refused with status `400`, and so is a `state` in the wrong shape, so the route cannot be used to send someone else's questions.
+- **Cost.** The gateway's own figure when the response has one. Otherwise the list price for the model, which is set in `lib/triageFixture.js`, and the receipt says "at list price".
+- **Examples and questions.** `lib/decisionScenarios.js`: the four examples, their questions, the default lines and the chips.
+- **The lines.** `lib/decisionPlayground.js` turns scores and lines into Auto, Escalate or Reject. It runs in the browser.
+- **Server logic.** `lib/evaluateTriage.js` checks the body, builds the request and reads the response.
+- **Screen.** `components/DecisionWorkbench.js`.
+- **Tests.** `lib/decisionScenarios.test.js`, `lib/decisionPlayground.test.js` and `lib/evaluateTriage.test.js`.

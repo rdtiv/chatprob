@@ -1,28 +1,48 @@
-# Agent Tab — Multi-Step Tool Loop
+# Agent
 
-The Agent tab is ChatProb's fourth interactive lab alongside **Generate**, **Evaluate**, and **Analyze**. It teaches what makes an AI agent different from a single chat completion: a **while loop** owned by the server.
+Lab 6 of 6. Open it at `/?mode=agent`.
 
-## What it teaches
+An agent is the tool call from lab 3, repeated. The model asks for a tool, our server runs it, the result goes back to the model, and the model decides what to ask for next. That goes on until the model can answer or our server stops it. Each trip around is called a step.
 
-1. **The model never runs tools itself.** Each round sends the growing `messages` array plus 6 server-owned tool schemas (`tools`) to the model. The model can only respond with structured `tool_calls` or a plain-text final answer.
-2. **The server executes the tools and feeds results back in.** Every tool result is appended to `messages` as `role: "tool"`, and the server loops back to the model until the model stops requesting tools or hits the structural step cap.
-3. **Context grows on every round.** Just like multi-turn chat in Generate, each loop step re-sends everything gathered so far (`2 → 4 → 6 → ...` messages). Visitors can inspect the exact final request payload at the bottom of any completed run.
-4. **Hard caps are structural, not polite instructions.** Visitors can lower the step cap to `2` to watch the server cut tool calling off early and force one final wrap-up call with `tool_choice: "none"`.
-5. **Boundaries are defined by the tool list.** All 6 tools are read-only or deterministic compute (`lookup_account`, `lookup_order`, `check_rma_log`, `lookup_policy`, `calculate`, `get_weather`). There are no write tools (`issue_refund`, `send_email`, `cancel_subscription`), so asking the agent to move money or email a customer demonstrates where tool capability stops.
+**The catch: Tools ≠ judgment.** Tools return facts. The loop can still miss a detail or stop early.
 
-## Server architecture & isolation
+## Try it
 
-- **Route**: `POST /api/agent` (`pages/api/agent.js`), streaming newline-delimited JSON (`application/x-ndjson`) with `maxDuration = 60`.
-- **Provider**: Direct OpenAI Chat Completions using the same `OPENAI_API_KEY` (and optional `OPENAI_BASE_URL` / `OPENAI_MODEL`, defaulting to `gpt-4o-mini`) as Generate and Analyze. No new API keys are required beyond ChatProb's existing setup (`get_weather` reuses the existing `WEATHER_API_KEY` shared with Generate).
-- **Security**: Client-supplied `tools` payloads are rejected with HTTP `400`. `calculate` uses a safe recursive-descent arithmetic parser with zero `eval` or `Function` calls. Synthetic records in `lib/agentData.js` contain no real customer data.
-- **Caps**: `maxSteps` is clamped to `1..6` (default `6`), and each step executes at most `4` tool calls.
+1. Pick **Audit a claimed double charge**. The goal is in an editable box: check Devon Ortiz's billing, add up what is owed with tax, and say who can approve it.
+2. Open **Tools (6)** to see what this agent can do. Every tool reads or calculates. None changes anything.
 
-## Interaction design & progressive disclosure
+| Tool | What it does |
+| --- | --- |
+| `lookup_account` | Finds a customer account by name, email address or account id. |
+| `lookup_order` | Reads one order by its id. |
+| `check_rma_log` | Reads the returns log for a part. |
+| `lookup_policy` | Reads one company policy. |
+| `calculate` | Does arithmetic. |
+| `get_weather` | Reads live weather, the same lookup as labs 1 and 3. |
 
-- **Explicit start**: Selecting a starter mission opens the goal editor and step-cap controls without making a network call. The loop starts only when the visitor clicks **Run the Agent**.
-- **Readable default trace**: During and after a run, the live step bar and compact trace list summarize each step in plain English (`Look up account "Maya Chen"`, `Inspect order ORD-7712`, etc.) with loop-back connectors showing context growth.
-- **Inspect on click**: Clicking any step pill in the bar or any row in the trace opens a formatted breakdown of context sent, model arguments, and structured server results, with an optional per-tool **Raw JSON** toggle and a full final-request inspector at the bottom.
+3. Press **Run the agent**. Steps appear as they happen. A finished run has a headline such as "Finished in 3 steps using 3 tool calls" and a note such as "Conversation grew from 2 to 7 messages".
+4. Under **The trail of steps**, open a step. It shows what the model asked for, what our server returned, how many messages were sent, and the tokens and time for that step.
+5. Read **Final answer** against the trail. Every fact in the answer should be in a tool result.
+6. Under **Now change something**, press **Allow only 2 steps**. Our server stops the loop at the limit and asks the model to answer with what it has. A note under the answer begins "Step limit reached".
 
-## Honesty rule
+The other examples: **Is weather still holding Beacon's order?** mixes made-up records with real weather, so its answer can change from day to day. **Replace or refund Maya's clips?** needs the first step's answer before the second step can be asked. **Ask for an action it cannot take** tells the agent to refund a card and send an email. It has no tool for either, so the most it can honestly do is say so.
 
-**Tools ≠ judgment.** Our server executes tools deterministically, while the model still chooses which tools to call and how to interpret the returned facts.
+## What to notice
+
+- **The model picks the steps.** In lab 5 the stages were fixed by our server. Here the model chooses which tool to ask for next, and two runs of one goal can take different paths.
+- **The conversation grows.** Each step sends everything gathered so far, so later steps cost more input tokens than earlier ones.
+- **The step limit is enforced by our server.** It is not a polite request in the prompt. At the limit, our server sends one last request that does not allow tool calls.
+- **Correct facts can still lead to a wrong answer.** In one run of the weather example, the model asked for the weather before it knew the city, got a result for an unrelated place, and reported it as Denver's. Every tool did its job. The judgment was missing.
+
+## For maintainers
+
+- **Route.** `POST /api/agent`, in `pages/api/agent.js`. It allows 60 seconds and answers with one line of JSON per event (NDJSON).
+- **Model.** The same as Generate: the `openai` package, `OPENAI_API_KEY`, and `OPENAI_MODEL` or `gpt-4o-mini`. The weather tool needs `WEATHER_API_KEY`.
+- **What the page sends.** The goal, up to 2,000 characters, and a step limit. A body that carries its own `tools` is refused with status `400`: the tool list belongs to our server.
+- **Limits.** The step limit is held between 1 and 6, and the page offers 2, 4 and 6. Each step runs at most four tool calls. At the limit, the last request is sent with `tool_choice: "none"`.
+- **The loop.** `lib/agentRun.js`.
+- **The tools.** `lib/agentTools.js` holds the six descriptions and the code behind them. `calculate` reads arithmetic with its own small parser and never runs text as code.
+- **The records.** `lib/agentData.js`. Every account, order and policy is made up. Only the weather is real.
+- **Examples.** `lib/agentScenarios.js`: the four goals and the step-limit chips.
+- **Screen.** `components/AgentWorkbench.js`.
+- **Tests.** `lib/agentRun.test.js`, `lib/agentTools.test.js` and `lib/agentSession.test.js`.
