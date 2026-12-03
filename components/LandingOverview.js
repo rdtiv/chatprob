@@ -19,24 +19,24 @@ export default function LandingOverview({ onSelectMode, savedChatCount = 0 }) {
               className={`home-card home-card-${card.id}`}
               onClick={() => onSelectMode(card.id)}
             >
-              <div className="home-card-top">
+              <span className="home-card-top">
                 <span className="home-card-step" aria-hidden="true">{card.step}</span>
                 <span className="home-card-honesty">{card.honesty}</span>
-              </div>
+              </span>
 
-              <div className="home-card-body">
-                <h2 className="home-card-name">{card.label}</h2>
-                <p className="home-card-tagline">{card.title}</p>
-                <p className="home-card-mechanic">{card.mechanic}</p>
-              </div>
+              <span className="home-card-body">
+                <span className="home-card-name">{card.label}</span>
+                <span className="home-card-tagline">{card.title}</span>
+                <span className="home-card-mechanic">{card.mechanic}</span>
+              </span>
 
-              <div className="home-card-tags" aria-label="What this lab shows">
+              <span className="home-card-tags">
                 {card.tags.map((tag) => (
                   <span key={tag} className="home-card-tag">{tag}</span>
                 ))}
-              </div>
+              </span>
 
-              <div className="home-card-footer">
+              <span className="home-card-footer">
                 <span className="home-card-cta">
                   {card.cta}
                   <span className="home-card-arrow" aria-hidden="true">→</span>
@@ -46,7 +46,7 @@ export default function LandingOverview({ onSelectMode, savedChatCount = 0 }) {
                     {savedChatCount} saved {savedChatCount === 1 ? 'message' : 'messages'}
                   </span>
                 )}
-              </div>
+              </span>
             </button>
           );
         })}

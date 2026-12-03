@@ -13,7 +13,7 @@ The Agent tab is ChatProb's fourth interactive lab alongside **Generate**, **Eva
 ## Server architecture & isolation
 
 - **Route**: `POST /api/agent` (`pages/api/agent.js`), streaming newline-delimited JSON (`application/x-ndjson`) with `maxDuration = 60`.
-- **Provider**: Direct OpenAI Chat Completions using the same `OPENAI_API_KEY` (and optional `OPENAI_BASE_URL` / `OPENAI_MODEL`, defaulting to `gpt-4o-mini`) as Generate and Analyze. No new API keys are required.
+- **Provider**: Direct OpenAI Chat Completions using the same `OPENAI_API_KEY` (and optional `OPENAI_BASE_URL` / `OPENAI_MODEL`, defaulting to `gpt-4o-mini`) as Generate and Analyze. No new API keys are required beyond ChatProb's existing setup (`get_weather` reuses the existing `WEATHER_API_KEY` shared with Generate).
 - **Security**: Client-supplied `tools` payloads are rejected with HTTP `400`. `calculate` uses a safe recursive-descent arithmetic parser with zero `eval` or `Function` calls. Synthetic records in `lib/agentData.js` contain no real customer data.
 - **Caps**: `maxSteps` is clamped to `1..6` (default `6`), and each step executes at most `4` tool calls.
 

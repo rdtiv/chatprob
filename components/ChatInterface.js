@@ -176,17 +176,36 @@ export default function ChatInterface() {
     [sampling, setTemperature, setTopP]
   );
 
-  // Sync deep-linked ?mode= on initial load without breaking SSR.
+  // Sync deep-linked ?mode= on initial load and browser Back/Forward without breaking SSR.
   useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const raw = params.get('mode')?.toLowerCase();
-      if (raw && MODE_FROM_QUERY[raw]) {
-        setMode(MODE_FROM_QUERY[raw]);
+    const readModeFromLocation = () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const raw = params.get('mode')?.toLowerCase();
+        if (raw && Object.hasOwn(MODE_FROM_QUERY, raw)) {
+          return MODE_FROM_QUERY[raw];
+        }
+      } catch {
+        // ignore invalid URL search
       }
-    } catch {
-      // ignore invalid URL search
-    }
+      return 'home';
+    };
+
+    const initial = readModeFromLocation();
+    if (initial !== 'home') setMode(initial);
+
+    const onPopState = () => {
+      const next = readModeFromLocation();
+      setMode(next);
+      if (next !== 'llm') {
+        setPanelOpen(false);
+        setLegendWhyOpen(false);
+      }
+      setResetArmed(false);
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   useEffect(() => {
@@ -692,14 +711,18 @@ export default function ChatInterface() {
       const param = QUERY_FOR_MODE[nextMode];
       if (param) url.searchParams.set('mode', param);
       else url.searchParams.delete('mode');
-      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+      const nextPath = `${url.pathname}${url.search}${url.hash}`;
+      const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (nextPath !== currentPath) {
+        window.history.pushState({ ...(window.history.state || {}) }, '', nextPath);
+      }
     } catch {
       // ignore history errors in non-browser contexts
     }
   }, [disarmReset]);
 
   const handleHomeSelect = useCallback((cardId) => {
-    const target = MODE_FROM_QUERY[cardId] || 'llm';
+    const target = Object.hasOwn(MODE_FROM_QUERY, cardId) ? MODE_FROM_QUERY[cardId] : 'llm';
     switchMode(target);
   }, [switchMode]);
 
@@ -710,6 +733,12 @@ export default function ChatInterface() {
       : mode === 'agent'
         ? agentDirty
         : mode === 'code';
+
+  useEffect(() => {
+    if (!canReset && resetArmed) {
+      disarmReset();
+    }
+  }, [canReset, resetArmed, disarmReset]);
 
   const handleResetClick = () => {
     if (!canReset) return;
