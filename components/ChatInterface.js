@@ -2,7 +2,6 @@ import { useState, useRef, useEffect, useCallback, useMemo, useId } from 'react'
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import Message from './Message';
-import CoachMark from './CoachMark';
 import ConversationExplainer, { CostFooter } from './ConversationExplainer';
 import PromptStaircase from './PromptStaircase';
 import { RequestEchoBody, RequestEchoNote, hasRequestEcho } from './RequestEcho';
@@ -17,12 +16,11 @@ import { abortedCompletions, abortedFields, abortedTurn } from '../lib/abortedTu
 import { buildOutboundMessages, KEEP_ALL, KEEP_TURNS_DEFAULT } from '../lib/contextWindow';
 import { knowledgeCutoff } from '../lib/modelFacts';
 import { formatTokenSummary, offeredTools, selectedReplyTokens } from '../lib/usage';
+import { plainRunError } from '../lib/toolsLab';
 import { needsCutoffNote, mentionsWeather } from '../lib/cutoffRelevance';
 import {
   COACH_TEXT_COLOR,
   COACH_TEXT_COST,
-  COACH_TEXT_COST_CLOSED,
-  COACH_TEXT_TABS,
   LEGEND_BANDS,
   MODE_CARDS,
   RUN_LABELS,
@@ -69,13 +67,6 @@ import BrandMark from './BrandMark';
 
 const COMPOSER_MAX_HEIGHT = 132; // keep in sync with .message-input max-height in globals.css
 
-// coachStep: 0 = show the color coach mark, 1 = show the tabs coach mark,
-// 2 = show the cost coach mark, 3 = done. Persisted so a returning visitor
-// does not see marks they already dismissed.
-const COACH_KEY = 'chatprobCoach';
-const COACH_TOTAL = 3;
-
-
 const emptyCompletions = () => [
   { text: '', tokenProbabilities: [] },
   { text: '', tokenProbabilities: [] },
@@ -114,7 +105,6 @@ export default function ChatInterface() {
     keepTurns: KEEP_ALL,                   // null = replay the whole transcript
     restoreKeepTurns: KEEP_TURNS_DEFAULT,  // remembered slider position while the switch is off
   });
-  const [coachStep, setCoachStep] = useState(0);
   const [legendWhyOpen, setLegendWhyOpen] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
   const [callDirty, setCallDirty] = useState(false);
@@ -180,6 +170,7 @@ export default function ChatInterface() {
 
     const onPopState = () => {
       const next = readModeFromLocation();
+      userModeSwitchRef.current = true;
       setMode(next);
       if (next !== 'llm') {
         setPanelOpen(false);
@@ -307,31 +298,14 @@ export default function ChatInterface() {
         restoredRef.current = restored.length > 0;
         setMessages(restored);
       }
-      const rawCoach = Number(localStorage.getItem(COACH_KEY)) || 0;
-      setCoachStep(Math.min(Math.max(rawCoach, 0), 3));
     } catch (error) {
       console.error('Could not read saved chat:', error);
     }
     setStorageReady(true);
   }, []);
 
-  useEffect(() => {
-    if (!storageReady) return;
-    try {
-      localStorage.setItem(COACH_KEY, String(coachStep));
-    } catch (error) {
-      console.error('Could not save coach progress:', error);
-    }
-  }, [coachStep, storageReady]);
-
   useEffect(() => () => {
     if (resetArmedTimeoutRef.current) clearTimeout(resetArmedTimeoutRef.current);
-  }, []);
-
-  // Advance FROM a given step only: a hover and a click can both fire from the
-  // same render with the same coach closure, and must not skip a step together.
-  const advanceCoach = useCallback((from) => {
-    setCoachStep((s) => (s === from ? Math.min(s + 1, 3) : s));
   }, []);
 
   const ensureTokenizer = useCallback(() => {
@@ -379,6 +353,9 @@ export default function ChatInterface() {
     setMessages(conversation);
     setCurrentMessage('');
     setIsLoading(true);
+    if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches) {
+      composerRef.current?.blur();
+    }
 
     const startedAt = performance.now();
     const outbound = buildOutboundMessages(conversation, snapshot.keepTurns);
@@ -406,7 +383,12 @@ export default function ChatInterface() {
         signal: controller.signal,
       });
 
-      if (!response.ok) throw new Error('Response was not ok');
+      if (!response.ok) {
+        const errBody = await response.json().catch(() => ({}));
+        const err = new Error(plainRunError(errBody?.error) || 'Response was not ok');
+        err.userMessage = typeof errBody?.error === 'string' && errBody.error ? plainRunError(errBody.error) : null;
+        throw err;
+      }
       const data = await response.json();
       const first = data.completions?.[0];
       const totalMs = Math.round(performance.now() - startedAt);
@@ -448,7 +430,7 @@ export default function ChatInterface() {
       console.error('Error:', error);
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: 'Sorry, there was an error processing your request.',
+        content: error?.userMessage || 'Sorry, there was an error processing your request.',
         error: true,
         timestamp: new Date().toISOString()
       }]);
@@ -591,7 +573,7 @@ export default function ChatInterface() {
         // but the server's reason must survive — a rate-limited key is not
         // "the connection dropped".
         if (typeof event.message === 'string' && event.message) {
-          streamErrorMessage = event.message;
+          streamErrorMessage = plainRunError(event.message);
         }
       }
     };
@@ -604,7 +586,13 @@ export default function ChatInterface() {
         signal: controller.signal,
       });
 
-      if (!response.ok || !response.body) throw new Error('Response was not ok');
+      if (!response.ok || !response.body) {
+        const errBody = await response.json().catch(() => ({}));
+        if (typeof errBody?.error === 'string' && errBody.error) {
+          streamErrorMessage = plainRunError(errBody.error);
+        }
+        throw new Error(streamErrorMessage || 'Response was not ok');
+      }
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -688,7 +676,10 @@ export default function ChatInterface() {
     setResetArmed(false);
   }, []);
 
+  const userModeSwitchRef = useRef(false);
+
   const switchMode = useCallback((nextMode) => {
+    userModeSwitchRef.current = true;
     setMode(nextMode);
     if (nextMode !== 'llm') {
       setPanelOpen(false);
@@ -716,6 +707,33 @@ export default function ChatInterface() {
     switchMode(labFor(nextMode) ? nextMode : MODE_CARDS[0].mode);
   }, [switchMode]);
   const goHome = useCallback(() => switchMode('home'), [switchMode]);
+
+  // Keep keyboard focus inside the newly visible view on user-initiated mode
+  // switches when focus was inside a panel that just became hidden (front-door
+  // card, NextLab, chip, Back/Forward). Initial mount deep links stay untouched
+  // so Tab still starts at the brand and navigation bar.
+  const prevModeRef = useRef(mode);
+  useEffect(() => {
+    const prev = prevModeRef.current;
+    prevModeRef.current = mode;
+    if (prev === mode) return;
+    if (!userModeSwitchRef.current) return;
+    userModeSwitchRef.current = false;
+    const active = document.activeElement;
+    const lost = !active || active === document.body || Boolean(active.closest('[hidden]'));
+    if (!lost) return;
+    const target = mode === 'home'
+      ? document.querySelector('.home-view')
+      : document.getElementById(`mode-panel-${mode}`);
+    if (target) {
+      const addedTabIndex = !target.hasAttribute('tabindex');
+      if (addedTabIndex) {
+        target.setAttribute('tabindex', '-1');
+        target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+      }
+      target.focus({ preventScroll: true });
+    }
+  }, [mode]);
 
   const canReset = mode === 'llm'
     ? messages.length > 0 || isLoading
@@ -752,32 +770,6 @@ export default function ChatInterface() {
     setResetArmed(true);
     resetArmedTimeoutRef.current = setTimeout(() => setResetArmed(false), 3000);
   };
-
-  // A settled reply is one that finished (no longer streaming), did not
-  // error, and actually has token probabilities to look at — the surface
-  // the coach marks and the "?" affordances are all built around.
-  const settledReplies = [];
-  messages.forEach((item, index) => {
-    if (
-      item.role === 'assistant' &&
-      !item.isStreaming &&
-      !item.error &&
-      item.completions?.some((completion) => completion.tokenProbabilities?.length)
-    ) {
-      settledReplies.push(index);
-    }
-  });
-  const isTabsLocked = (index) => messages.slice(index + 1).some((item) => item.role === 'user');
-  const step1TargetIndex = settledReplies.length ? settledReplies[0] : -1;
-  const step2TargetIndex = [...settledReplies].reverse().find((index) => !isTabsLocked(index)) ?? -1;
-
-  useEffect(() => {
-    if (coachStep === 1 && step2TargetIndex < 0) advanceCoach(1);
-  }, [coachStep, step2TargetIndex, advanceCoach]);
-
-  // The cost card stays closed until the learner opens it. The third coach
-  // mark sits on the closed card and says where to look.
-  const step3Eligible = settledReplies.length >= 2;
 
   let lastUserIndex = -1;
   messages.forEach((item, index) => {
@@ -822,16 +814,6 @@ export default function ChatInterface() {
     sendMessage(chip.text, chip.source, override);
   };
   const hasConversation = messages.length > 0 || isLoading;
-
-  let coachTargetIndex = -1;
-  let coach = null;
-  if (coachStep === 0 && step1TargetIndex >= 0) {
-    coachTargetIndex = step1TargetIndex;
-    coach = { step: 1, total: COACH_TOTAL, text: COACH_TEXT_COLOR, onDone: () => advanceCoach(0) };
-  } else if (coachStep === 1 && step2TargetIndex >= 0) {
-    coachTargetIndex = step2TargetIndex;
-    coach = { step: 2, total: COACH_TOTAL, text: COACH_TEXT_TABS, onDone: () => advanceCoach(1) };
-  }
 
   const turnBilled = (item) => {
     if (item.role !== 'assistant' || item.usage?.prompt_tokens == null) return 0;
@@ -925,9 +907,6 @@ export default function ChatInterface() {
           <span className="conversation-lesson-chevron" aria-hidden="true" />
         </span>
       </button>
-      {coachStep === 2 && step3Eligible && (
-        <CoachMark step={3} total={COACH_TOTAL} text={lessonOpen ? COACH_TEXT_COST : COACH_TEXT_COST_CLOSED} onDone={() => advanceCoach(2)} />
-      )}
       <div id="conversation-lesson-body" className="conversation-lesson-body">
         <PromptStaircase messages={messages} />
         <CostFooter
@@ -1188,8 +1167,6 @@ export default function ChatInterface() {
               message={message}
               onSelect={selectCompletion}
               messageIndex={index}
-              coach={index === coachTargetIndex ? coach : null}
-              onCoachAdvance={index === coachTargetIndex ? () => advanceCoach(coachStep) : undefined}
               sessionBilled={message.role === 'assistant' ? billedThrough : null}
               replayedIn={message.role === 'assistant' ? replayedIn : null}
               addedIn={message.role === 'assistant' ? addedIn : null}
@@ -1262,13 +1239,15 @@ export default function ChatInterface() {
               rows={1}
               value={currentMessage}
               onChange={(e) => {
+                if (isLoading) return;
                 ensureTokenizer();
                 setCurrentMessage(e.target.value);
               }}
               onFocus={ensureTokenizer}
               onKeyDown={handleComposerKeyDown}
               placeholder="Your words become tokens"
-              disabled={isLoading}
+              readOnly={isLoading}
+              aria-disabled={isLoading || undefined}
               className="message-input"
             />
             {isLoading ? (

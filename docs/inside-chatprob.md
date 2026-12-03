@@ -14,7 +14,7 @@ Four everyday words carry the first chapters. The **language model** is the prog
 
 ### Two curricula
 
-The app already teaches some of this by itself. Three coach marks appear in order for a first-time visitor: one on the colors (chapter 2), one on the reply tabs (chapter 5), one on the cost card (chapter 7). A chip, **Give it a tool →**, opens the Tools lab at the one moment chapter 9 needs it. Everything else — how the draw works, what the candidate card really shows, what the model forgets and why, what a training cutoff is — the app demonstrates but does not narrate. That is this document's job.
+The app already teaches some of this on demand through three inline `?` notes: one beside the color legend (chapter 2), one beside the reply tabs (chapter 5), and one inside the cost card (chapter 7). A chip, **Give it a tool →**, opens the Tools lab at the one moment chapter 9 needs it. Everything else — how the draw works, what the candidate card really shows, what the model forgets and why, what a training cutoff is — the app demonstrates but does not narrate. That is this document's job.
 
 ### Why this model, and why this server
 
@@ -52,9 +52,9 @@ Every piece of text that touches the model goes through this cut: your message, 
 
 ### Try it — exercise 1
 
-Type **strawberry** into the composer and send it. Nothing about the text changes while you type — the composer is a plain text box. The tokenizer does its work on the user bubble that appears once you send: the app runs the same `o200k_base` cut on your message and paints the pieces in alternating tints, with an `≈ N tokens` count underneath. Once the reply lands that line becomes an addition that sums to the billed input — `N this message + M system and wrappers = P input tokens`. Later sends insert last turn's input as `from earlier turns` and last turn's selected reply as `last reply`. *strawberry* arrives as three pieces, not ten letters. That is why "how many r's are in strawberry" is a hard question for a model: it has to reason about letters it never received, inside chunks it cannot see into.
+Type **strawberry** into the composer and send it. Nothing about the text changes while you type — the composer is a plain text box. The tokenizer does its work on the user bubble that appears once you send: the app runs the same `o200k_base` cut on your message and paints the pieces in alternating tints, with an `≈ N tokens` count underneath. Once the reply lands that line becomes an addition that sums to the billed input — `N this message + M system and message framing = P input tokens`. Later sends insert last turn's input as `from earlier turns` and last turn's selected reply as `last reply`. *strawberry* arrives as three pieces, not ten letters. That is why "how many r's are in strawberry" is a hard question for a model: it has to reason about letters it never received, inside chunks it cannot see into.
 
-The count's tooltip carries an honesty note: the remainder is what the API bills but the tokenizer cannot name — the system prompt and the chat wrapper around each message.
+The count's tooltip carries an honesty note: the remainder is what the API bills but the tokenizer cannot name — the system prompt and the message framing around each message.
 
 A `·` in a user bubble is a token that decoded to nothing printable on its own — a fragment of a multi-byte character.
 
@@ -102,10 +102,10 @@ If you have not already, send **strawberry** and watch. Then read:
 
 - The colors. Find a yellow or red word and ask what the model might have expected instead — you will check your guess in chapter 4.
 - The underlines, which tell the bands apart without color.
-- The legend in the header: **likely**, **mixed**, **unlikely**, and beside them **Likely ≠ true.** The `?` next to the legend repeats the coach-mark sentence whenever you want it back.
+- The legend in the header: **likely**, **mixed**, **unlikely**, and beside them **Likely ≠ true.** The `?` next to the legend explains what the colors mean whenever you want a reminder.
 - The timing line under the reply. Note which of the three shapes it printed; exercise 5 compares against it.
 
-The first coach mark is on this reply; hovering a word advances it. Do not click anything yet — the next exercise does that deliberately.
+Do not click any word yet — the next exercise does that deliberately.
 
 ### In this repo
 
@@ -163,7 +163,7 @@ The card has two views, and the difference between them is the whole lesson.
 
 The card opens on **Of all words**. The rows are the tokens the model rated highest at this position — the API returns the **[top-5 candidates](glossary.md#top-5-candidates)** beside every sampled token, each with its own logprob — and the percentage beside each row is that token's real probability across the entire vocabulary, as the model produced it. The sampled token's row is marked. The card's note says the part people miss: *they do not add up to 100%.* Of course they do not; the other two hundred thousand tokens hold the rest. A position where the five rows sum to 40% is a position where the model was spread thin, and the card shows you that honestly rather than inflating the rows to fill the bar.
 
-Two details. If the landed word was not among the top five — a truly unlikely pick — it gets its own row below the list, labelled *landed — not in the top 5*, with its exact probability rather than a rounded zero. And rows under half a percent are dropped from the list (except the landed word, which is always shown), so a position with one dominant candidate shows one or two rows, not five padding entries.
+Two details. If the landed word was not among the top five — a truly unlikely pick — it gets its own row below the list, labelled *landed outside the top 5*, with its exact probability rather than a rounded zero. And rows under half a percent are dropped from the list (except the landed word, which is always shown), so a position with one dominant candidate shows one or two rows, not five padding entries.
 
 ### What-if: only these
 
@@ -245,7 +245,7 @@ Two things in every request exist so that `n: 3` is a demonstration rather than 
 
 ### Why the tabs lock
 
-Right now all three tabs on the *strawberry* reply are live. After your next send, look back at them: they are disabled, and a small padlock has appeared. Click it: *This reply is part of the conversation's history now — the next turn was built on it.*
+Right now all three tabs on the *strawberry* reply are live. After your next send, look back at them: they are disabled, and a small padlock has appeared. Click it: *This reply is part of the conversation's history now, because the next turn was built on it.*
 
 The reason is the fact this whole document turns on. **The next request carries only the reply you had selected** — one tab's text, as an assistant message — not all three. The model never sees the alternatives; the app keeps them for you. So once you send again, the tab that was selected has become history that the new reply was conditioned on, and switching it afterward would rewrite a past the model already answered to. The lock is not a UI restriction. It is what makes a conversation possible at all when every turn has three candidates.
 
@@ -262,7 +262,7 @@ On the *strawberry* reply, still on screen:
 3. Hover a tab for its *picking from ~N plausible words* line.
 4. Leave whichever tab you like selected — that is the one the next request will carry.
 
-The second coach mark is on this strip: *This prompt was answered 3 times — try tab 2.* Picking a different tab advances it.
+The `?` beside the strip opens the short note: *This prompt was answered 3 times. Try tab 2.*
 
 ### In this repo
 
@@ -319,9 +319,9 @@ The model is paid by the token, in both directions, and chapter 6 just showed yo
 
 ### Two numbers
 
-Look at the card's header before opening **Details**. **Sent this turn** — something like `143 in · 13 out`. **Conversation so far** — a running token total. These are the two numbers that teach the lesson, and they are tokens, not money, on purpose. **[Input tokens](glossary.md#input-tokens)** (the API calls them prompt tokens) are everything in the request: system prompt, every replayed message, the chat wrapper around each one, your new message. **[Output tokens](glossary.md#output-tokens)** (completion tokens) are what the model wrote — and because each request draws three replies, the `out` number counts all three, not just the tab you are reading. Together they are the request's **[usage](glossary.md#usage)**, reported by the API at the end of every response.
+Look at the card's header before opening **Details**. **Sent this turn** — something like `143 in · 13 out`. **Conversation so far** — a running token total. These are the two numbers that teach the lesson, and they are tokens, not money, on purpose. **[Input tokens](glossary.md#input-tokens)** (the API calls them prompt tokens) are everything in the request: system prompt, every replayed message, the message framing around each one, your new message. **[Output tokens](glossary.md#output-tokens)** (completion tokens) are what the model wrote — and because each request draws three replies, the `out` number counts all three, not just the tab you are reading. Together they are the request's **[usage](glossary.md#usage)**, reported by the API at the end of every response.
 
-The same billed input sits on the user bubble as an addition that sums to it — `N this message + M system and wrappers = P input tokens` on the first send, and `R from earlier turns + L last reply + N this message + W wrappers = P input tokens` after that — so you do not have to open the card to see how the request grew. Under each reply, `N in · M out` is the receipt for the whole turn, with a `▾` that opens the itemized version: *everything sent this request*, *replayed — last turn's prompt, sent again*, *new — last reply plus your latest message*, *out this tab*, *total out this turn — all samples*, and the dollar figure for the turn at list price. After the last word of the reply itself, a muted `N tokens` is the length of the tab you are reading — switch tabs and that number changes.
+The same billed input sits on the user bubble as an addition that sums to it — `N this message + M system and message framing = P input tokens` on the first send, and `R from earlier turns + L last reply + N this message + W message framing = P input tokens` after that — so you do not have to open the card to see how the request grew. Under each reply, `N in · M out` is the receipt for the whole turn, with a `▾` that opens the itemized version: *everything sent this request*, *replayed: last turn's prompt, sent again*, *new: last reply plus your latest message*, *out this tab*, *total out this turn (all samples)*, and the dollar figure for the turn at list price. After the last word of the reply itself, a muted `N tokens` is the length of the tab you are reading — switch tabs and that number changes.
 
 ### The staircase
 
@@ -331,7 +331,7 @@ Open **Details**. The chart at the top is the prompt staircase: one horizontal b
 - **new** (dark) — tokens that were not in the previous request: the last reply, and your newest message.
 - **cached** (medium) — tokens that OpenAI served from its **[prompt cache](glossary.md#prompt-cache)**, a provider-side shortcut for a long enough unchanged prefix of a conversation it has seen recently, billed at a discount — half price on `gpt-4o-mini`, a quarter on the 4.1 family. This segment appears only once the conversation is long enough for the cache to engage. Read it carefully: cached is a *discount on resending*, not memory. The tokens were still sent. The model still had to be shown them. You paid less to show it.
 
-The note under the chart says the same thing in two sentences — each bar is one request, and the pale part was already sent before — and the third coach mark says it in one: *Every request re-sends the whole chat. Open Details to watch the pale part grow.*
+The note under the chart says the same thing in two sentences — each bar is one request, and the pale part was already sent before — and the `?` beside the cost line puts it in one: *Every request re-sends the whole chat. Watch the pale part grow.*
 
 The bar from your name question is short. That is the memory switch from chapter 6 showing up in the bill: forgetting is cheaper, because the pale part is gone.
 
@@ -410,7 +410,7 @@ The [Tools page](tools.md) describes the lab's four stages.
 
 Reload the page.
 
-The conversation is still there: every turn, every color, the three tabs on each reply. The coach marks did not come back. The cost card still shows the conversation total. This is **[persistence](glossary.md#persistence)**: the app saves the transcript in your browser's `localStorage` as you go, and restores it on load. Nothing was ever stored on the server. The run you made in the Tools lab is not saved; only Generate's conversation is.
+The conversation is still there: every turn, every color, the three tabs on each reply. The cost card still shows the conversation total. This is **[persistence](glossary.md#persistence)**: the app saves the transcript in your browser's `localStorage` as you go, and restores it on load. Nothing was ever stored on the server. The run you made in the Tools lab is not saved; only Generate's conversation is.
 
 Three things about what survives are worth knowing; two are windows, easy to confuse with chapter 6's.
 
@@ -424,11 +424,11 @@ Two smaller protections. A reload in the middle of a streaming reply does not le
 
 ### Try it — exercise 9
 
-Reload. Confirm the transcript and the absent coach marks. Pin a word on the *strawberry* reply: the card still has its rows, because this conversation is well inside the twenty-reply window. Open **Controls** and read the defaults. Press **Reset** once and watch it ask; let it disarm.
+Reload. Confirm the transcript is still intact. Pin a word on the *strawberry* reply: the card still has its rows, because this conversation is well inside the twenty-reply window. Open **Controls** and read the defaults. Press **Reset** once and watch it ask; let it disarm.
 
 ### In this repo
 
-`pruneForStorage` and `KEEP_FULL_TURNS` in `lib/persistence.js` strip alternatives from turns beyond the window and mark them `alternativesPruned`; the card copy for those is in `components/TokenProbabilities.js`. The save and restore, the streaming heal, the echoed-request drop on the next send, and the two-click Reset are all in `components/ChatInterface.js`, under the storage keys `chatMessages` and `chatprobCoach`.
+`pruneForStorage` and `KEEP_FULL_TURNS` in `lib/persistence.js` strip alternatives from turns beyond the window and mark them `alternativesPruned`; the card copy for those is in `components/TokenProbabilities.js`. The save and restore, the streaming heal, the echoed-request drop on the next send, and the two-click Reset are all in `components/ChatInterface.js`, under the storage key `chatMessages`.
 
 ---
 

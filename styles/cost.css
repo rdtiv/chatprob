@@ -146,13 +146,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.hover-hint {
-  margin-top: 8px;
-  font-size: var(--fs-xs);
-  line-height: 1.4;
-  color: var(--accent-text);
-}
-
 @media (max-width: 860px) {
   .conversation-lesson {
     padding: 16px;

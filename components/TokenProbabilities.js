@@ -79,7 +79,7 @@ export default function TokenProbabilities({
   const noteCopy = alternativesUnavailable
     ? `This reply is old enough that only the chosen token was kept, to stay inside the browser's storage limit. Its alternatives are gone; newer replies still have theirs. Switch to Of all words for the model's actual confidence.`
     : mode !== 'among'
-      ? `The model's real odds across its whole vocabulary — they do not add up to 100%.`
+      ? `The model's real odds across its whole vocabulary, so the top 5 do not add up to 100%.`
       : rows.length === 1
         ? `Only one word is shown, so the what-if gives it 100%. Switch to Of all words for the real odds.`
         : `What-if: rescaled as if only these ${rows.length} words existed, at temp ${t.toFixed(1)}.`;
@@ -144,7 +144,7 @@ export default function TokenProbabilities({
             </span>
             <span className="sampled-outside-top-pct">{formatPercent(values[values.length - 1])}</span>
           </div>
-          <p className="sampled-outside-top-note">landed — not in the top 5</p>
+          <p className="sampled-outside-top-note">landed outside the top 5</p>
         </div>
       )}
       {forkNote && <p className="token-probabilities-fork-note">{forkNote}</p>}
@@ -156,7 +156,7 @@ export default function TokenProbabilities({
             bottom sheet is phone-only. */}
         <div className="token-probabilities-live-control">
           <label className="token-probabilities-live-label" htmlFor={tempInputId}>
-            Temp {t.toFixed(1)}{boring ? ' — locked' : ''}
+            Temp {t.toFixed(1)}{boring ? ' · locked' : ''}
           </label>
           <input
             id={tempInputId}

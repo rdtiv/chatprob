@@ -82,7 +82,7 @@ body {
   --underline-soft: rgba(22, 28, 41, 0.45);
   --underline-strong: rgba(22, 28, 41, 0.72);
 
-  /* Text on an ink-filled surface (active tab, coach marks). */
+  /* Text on an ink-filled surface (active tab, primary controls). */
   --on-ink: #F6F6F2;
   --on-ink-muted: #B8C0D0;
 

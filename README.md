@@ -64,7 +64,7 @@ Put the keys in a file named `.env.local` in the project folder, one `NAME=value
 | Name | Needed for | Without it |
 | --- | --- | --- |
 | `OPENAI_API_KEY` | Generate, Tools, Agent, Analyze | Those four answer with an error that names the missing key. |
-| `AI_GATEWAY_API_KEY` | Decide | **Score it** shows a setup message. On Vercel, the project's own gateway sign-in (OIDC) works instead when it is enabled. |
+| `AI_GATEWAY_API_KEY` | Decide | **Score it** shows a setup message. On Vercel, automatic short-lived gateway sign-in (OpenID Connect, or OIDC) works instead when enabled. |
 | `WEATHER_API_KEY` | Live weather in Call, Tools and Agent. It is a key for [WeatherAPI.com](https://www.weatherapi.com). | The weather lookup answers with status 503 and says the key is missing. The order lookup in Call still works. |
 | `OPENAI_MODEL` | Optional. The model for Generate, Tools, Agent and Analyze. | `gpt-4o-mini` is used. |
 | `OPENAI_BASE_URL` | Optional. A different address for the OpenAI API. | The OpenAI default is used. |

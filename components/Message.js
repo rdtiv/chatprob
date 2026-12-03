@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect, useMemo, useId, useCallback, memo, Fragment } from 'react';
 import TokenProbabilities from './TokenProbabilities';
-import CoachMark from './CoachMark';
 import ToolRound from './ToolCards';
 import { tokenizeForDisplay, isPartialChunk } from '../lib/tokenizer';
 import { sampledLogprob, findForkIndex, completionStats, formatPerplexity, confidenceColor, confidenceParts, confidenceBand } from '../lib/completionStats';
@@ -20,26 +19,6 @@ function sampledPercentage(tokenData) {
   return Math.exp(logprob) * 100;
 }
 
-function pickHintTokenIndex(tokenProbabilities) {
-  if (!Array.isArray(tokenProbabilities) || tokenProbabilities.length === 0) return -1;
-
-  let bestIndex = -1;
-  let bestDistance = Infinity;
-  tokenProbabilities.forEach((tokenData, index) => {
-    if (!(tokenData.token || '').trim()) return;
-    const percentage = sampledPercentage(tokenData);
-    if (percentage == null) return;
-    const distance = Math.abs(percentage - 55);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      bestIndex = index;
-    }
-  });
-
-  if (bestIndex >= 0) return bestIndex;
-  return tokenProbabilities.findIndex((tokenData) => (tokenData.token || '').trim());
-}
-
 // The fill is handed to CSS as channels + alpha, not as a finished colour, so the
 // dark scheme can re-gain it — --conf-on: 1 must travel with --conf-a so the dark
 // lift never fills an unmeasured token: .token { background-color: rgba(var(--conf-rgb),
@@ -53,7 +32,7 @@ const tokenHeatStyle = (tokenData) => {
   return { '--conf-rgb': parts.rgb, '--conf-rgb-dark': parts.rgbDark, '--conf-a': parts.alpha, '--conf-on': 1 };
 };
 
-function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance, sessionBilled, replayedIn, addedIn, tabsLocked = false, tokenizer, forgotten = false, showCutoffDetail = false, cutoffPrompt = null, promptIn = null, toolsOffered = false, replayedPromptIn = null, lastReplyTokens = null, previousToolsOffered = false, awaitingReply = false, bare = false }) {
+function Message({ message, onSelect, messageIndex, sessionBilled, replayedIn, addedIn, tabsLocked = false, tokenizer, forgotten = false, showCutoffDetail = false, cutoffPrompt = null, promptIn = null, toolsOffered = false, replayedPromptIn = null, lastReplyTokens = null, previousToolsOffered = false, awaitingReply = false, bare = false }) {
   const { role, completions, activeIndex = 0, content } = message;
   const isStreaming = !!message.isStreaming;
   const [hoveredToken, setHoveredToken] = useState(null);
@@ -102,12 +81,6 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
       : 0),
     [completions]
   );
-
-  // Each coach step advances only on the gesture it teaches: hovering a word
-  // for step 1, picking a tab for step 2. Any other gesture leaves it showing.
-  const markHoverUsed = () => {
-    if (coach?.step === 1) onCoachAdvance?.();
-  };
 
   const clearHoverTimer = useCallback(() => {
     if (hoverTimeoutRef.current) {
@@ -198,7 +171,6 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
     if (pinned) return;
     if (hoveredToken?.index === index) return;
     clearHoverTimer();
-    markHoverUsed();
     const el = event.currentTarget;
     const x = event.clientX;
     const y = event.clientY;
@@ -216,7 +188,6 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
   const handleTokenClick = (token, index, event) => {
     event.preventDefault();
     activeTokenElRef.current = event.currentTarget;
-    markHoverUsed();
     invalidateHoverTimer();
     clearCloseTimer();
     if (pinned && hoveredToken?.index === index) {
@@ -266,7 +237,6 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
     setPinned(false);
     setHoveredToken(null);
     onSelect?.(messageIndex, index);
-    if (coach?.step === 2) onCoachAdvance?.();
   };
 
   const activeStats = tabStats[safeIndex];
@@ -304,7 +274,7 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
                 key={index}
                 className={`user-token-chunk${index % 2 ? ' is-alt' : ''}${isPartialChunk(chunk) ? ' is-partial' : ''}`}
                 aria-hidden={isPartialChunk(chunk) || undefined}
-                title={isPartialChunk(chunk) ? 'Part of a character — this token is only a fragment of bytes' : undefined}
+                title={isPartialChunk(chunk) ? 'Part of a character (this token is only a fragment of bytes)' : undefined}
               >
                 {isPartialChunk(chunk) ? '·' : chunk}
               </span>
@@ -338,8 +308,6 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
       if (isStreaming) return <div className="message-text" />;
       return <div className="message-text">{text || content || 'No response available'}</div>;
     }
-    
-    const hintIndex = coach?.step === 1 ? pickHintTokenIndex(tokenProbabilities) : -1;
 
     return (
       <div className="message-text">
@@ -375,7 +343,7 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
             <Fragment key={key}>
             {Array.from({ length: leadingBreaks }, (_, i) => <br key={`lb${i}`} />)}
             <span
-              className={`token${visible ? '' : ' is-newline'}${idx === hintIndex ? ' token-hint' : ''}${forkIndex >= 0 && idx === forkIndex ? ' token-fork' : ''}${forkIndex >= 0 && idx >= forkIndex ? ' is-after-fork' : ''}${band === 'unsure' ? ' is-unsure' : band === 'very-unsure' ? ' is-very-unsure' : ''}`}
+              className={`token${visible ? '' : ' is-newline'}${forkIndex >= 0 && idx === forkIndex ? ' token-fork' : ''}${forkIndex >= 0 && idx >= forkIndex ? ' is-after-fork' : ''}${band === 'unsure' ? ' is-unsure' : band === 'very-unsure' ? ' is-very-unsure' : ''}`}
               aria-label={forkIndex >= 0 && idx === forkIndex ? `${tp.token} — the first word where the ${completionCount} replies differ` : undefined}
               style={heatStyle}
               {...interactiveProps}
@@ -432,12 +400,26 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
                         type="button"
                         role="tab"
                         aria-selected={index === safeIndex}
+                        tabIndex={tabsLocked || isStreaming ? undefined : (index === safeIndex ? 0 : -1)}
                         disabled={tabsLocked || isStreaming}
                         className={`completion-tab${index === safeIndex ? ' is-active' : ''}`}
                         title={tabsLocked ? 'This reply is locked into the conversation' : isStreaming ? undefined : parts.join(' · ')}
                         onClick={(e) => {
                           e.currentTarget.focus();
                           handleSelect(index);
+                        }}
+                        onKeyDown={(e) => {
+                          if (tabsLocked || isStreaming || completions.length < 2) return;
+                          let nextIndex = null;
+                          if (e.key === 'ArrowRight') nextIndex = (index + 1) % completions.length;
+                          else if (e.key === 'ArrowLeft') nextIndex = (index - 1 + completions.length) % completions.length;
+                          else if (e.key === 'Home') nextIndex = 0;
+                          else if (e.key === 'End') nextIndex = completions.length - 1;
+                          if (nextIndex === null) return;
+                          e.preventDefault();
+                          handleSelect(nextIndex);
+                          const tabs = e.currentTarget.parentElement?.querySelectorAll('[role="tab"]');
+                          tabs?.[nextIndex]?.focus();
                         }}
                       >
                         <span className="completion-tab-number">{index + 1}</span>
@@ -470,7 +452,7 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
                     </button>
                     {lockNoteOpen && (
                       <span id={lockNoteId} className="completion-lock-note">
-                        This reply is part of the conversation&rsquo;s history now — the next turn was built on it.
+                        This reply is part of the conversation&rsquo;s history now, because the next turn was built on it.
                       </span>
                     )}
                   </>
@@ -549,10 +531,10 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
                   ? predictUserTokenLine({ ...details, text: content })
                   : null;
                 const title = !Number.isFinite(promptIn)
-                  ? 'Counted with the same tokenizer the model family uses. The reply\'s \'new\' number runs a little higher — the chat wrapper rides along with every turn.'
+                  ? 'Counted with the same tokenizer the model family uses. The reply\'s \'new\' number runs a little higher because message framing rides along with every turn.'
                   : toolsOffered
-                    ? 'Each term is billed tokens except this message and last reply, which are the tokenizer cut of those bodies. The remainder is wrappers — and the tool schema, when it first rides along. They add up to the input tokens the API billed.'
-                    : 'Each term is billed tokens except this message and last reply, which are the tokenizer cut of those bodies. The remainder is the system prompt and the chat wrapper. They add up to the input tokens the API billed.';
+                    ? 'Each term is billed tokens except this message and last reply, which are the tokenizer cut of those bodies. The remainder is message framing and, when first added, the tool schema. They add up to the input tokens the API billed.'
+                    : 'Each term is billed tokens except this message and last reply, which are the tokenizer cut of those bodies. The remainder is the system prompt and message framing. They add up to the input tokens the API billed.';
                 return (
                   <span className="token-usage user-token-line" title={line ? title : undefined}>
                     <span>{line || '\u00a0'}</span>
@@ -582,32 +564,29 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
           )}
           {usageOpen && message.usage?.prompt_tokens != null && (
             <div id={usageId} className="token-usage-details">
-              <span>{rounds ? `${message.usage.prompt_tokens} in — everything sent this turn, across two requests` : `${message.usage.prompt_tokens} in — everything sent this request`}</span>
+              <span>{rounds ? `${message.usage.prompt_tokens} in: everything sent this turn, across two requests` : `${message.usage.prompt_tokens} in: everything sent this request`}</span>
               {offeredTools(message) && (
-                <span>the weather tool schema rode with this request — counted in the prompt</span>
+                <span>the weather tool schema rode with this request and is counted in the prompt</span>
               )}
               {rounds && rounds.length > 1 && rounds.map((r, i) => (
                 <span key={i}>
-                  {r.prompt_tokens} in · {r.completion_tokens} out — {i === 0 ? 'first request, the one that ended in a tool call' : 'next request, the same prompt plus the tool call and its result'}
+                  {r.prompt_tokens} in · {r.completion_tokens} out: {i === 0 ? 'first request, the one that ended in a tool call' : 'next request, the same prompt plus the tool call and its result'}
                 </span>
               ))}
-              {replayedIn != null && <span>{replayedIn} replayed — last turn&rsquo;s prompt, sent again</span>}
-              {addedIn != null && <span>{addedIn} new — last reply plus your latest message</span>}
+              {replayedIn != null && <span>{replayedIn} replayed: last turn&rsquo;s prompt, sent again</span>}
+              {addedIn != null && <span>{addedIn} new: last reply plus your latest message</span>}
               {Number.isFinite(message.usage.cached_tokens) && message.usage.cached_tokens > 0 && (
-                <span>{Math.min(message.usage.cached_tokens, message.usage.prompt_tokens)} from cache — billed at the discounted rate</span>
+                <span>{Math.min(message.usage.cached_tokens, message.usage.prompt_tokens)} from cache: billed at the discounted rate</span>
               )}
               {completions?.[safeIndex]?.tokenProbabilities?.length ? (
-                <span>{completions[safeIndex].tokenProbabilities.length} out this tab — the reply you are looking at</span>
+                <span>{completions[safeIndex].tokenProbabilities.length} out this tab: the reply you are looking at</span>
               ) : null}
               {message.usage.completion_tokens != null && (
-                <span>{message.usage.completion_tokens} total out this turn — all samples</span>
+                <span>{message.usage.completion_tokens} total out this turn: all samples</span>
               )}
-              <span>{formatUsd(spend.total)} — this turn at list price</span>
-              {sessionBilled ? <span>{sessionBilled} conversation total — billed so far</span> : null}
+              <span>{formatUsd(spend.total)}: this turn at list price</span>
+              {sessionBilled ? <span>{sessionBilled} conversation total: billed so far</span> : null}
             </div>
-          )}
-          {coach && (
-            <CoachMark step={coach.step} total={coach.total} text={coach.text} onDone={coach.onDone} />
           )}
         </div>
       </div>

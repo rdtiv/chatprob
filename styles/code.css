@@ -89,8 +89,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  /* Room for "Edit and ask again", which arrives when the run ends. */
-  min-height: 30px;
+  /* Hold one height for both inline Stop while live and "Edit and ask again"
+     afterward, so the question below does not shift when the run ends. */
+  min-height: 36px;
   margin-bottom: -8px;
 }
 
@@ -724,6 +725,13 @@
 
 .code-fence-copy {
   margin-left: auto;
+  min-height: 34px;
+}
+
+.code-stop-inline {
+  min-height: 36px;
+  padding: 4px 14px;
+  font-size: var(--fs-xs);
 }
 
 /* Held to a fixed height while the model writes and afterwards, so a long
@@ -740,9 +748,14 @@
   background: var(--wash);
 }
 
-/* "Show all" / "Show less" is the only way to the rest of the function on a
-   phone, so it gets a full-size touch target there. */
+/* "Show all" / "Show less" and "Copy" are reached directly by thumb on a
+   phone, so both get touch-sized targets there. */
 @media (pointer: coarse) {
+  .code-fence-copy {
+    min-height: 40px;
+    padding-inline: 14px;
+  }
+
   .code-fence-more {
     min-height: 44px;
     padding-inline: 20px;

@@ -44,7 +44,7 @@ The vector the model's last layer produces at the newest position: its compresse
 
 ## input tokens
 
-The tokens in a request: system prompt, every replayed message, the chat wrapper around each, and the new message. The API calls them prompt tokens and reports them in `usage`. Billed at the input rate, or the cached-input rate for the part served from the prompt cache. See [chapter 7](inside-chatprob.md#7-what-a-conversation-costs).
+The tokens in a request: system prompt, every replayed message, the message framing around each, and the new message. The API calls them prompt tokens and reports them in `usage`. Billed at the input rate, or the cached-input rate for the part served from the prompt cache. See [chapter 7](inside-chatprob.md#7-what-a-conversation-costs).
 
 ## JSON
 

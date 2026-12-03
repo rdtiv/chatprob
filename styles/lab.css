@@ -565,8 +565,9 @@
 .new-below-pill {
   pointer-events: auto;
   min-height: 40px;
-  border-color: var(--line-2);
+  border-color: var(--ink-3);
   color: var(--ink);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   animation: new-below-in var(--dur-2, 180ms) var(--ease);
 }
 

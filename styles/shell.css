@@ -113,6 +113,7 @@
 
 .header-brand-btn {
   justify-self: start;
+  min-height: 38px;
   margin-left: -10px;
   padding: 8px 10px;
   border: 0;
@@ -298,6 +299,7 @@
 }
 
 .why-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -316,6 +318,14 @@
     background-color var(--dur-1) var(--ease),
     border-color var(--dur-1) var(--ease),
     color var(--dur-1) var(--ease);
+}
+
+/* Keep the visual 22px badge compact in the single-row legend while
+   expanding the clickable/tappable hit area to 36x36. */
+.why-button::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
 }
 
 @media (hover: hover) {

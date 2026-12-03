@@ -499,6 +499,33 @@ export function useInnerFollow(ref, active, content) {
 // docked in its band along the bottom edge of the visible area.
 export function FollowTail({ padRef, pill, onResume }) {
   const dockRef = useRef(null);
+  const pillWasFocusedRef = useRef(false);
+
+  const focusRevealed = useCallback((scroller) => {
+    const target = dockRef.current || scroller;
+    if (!target) return;
+    if (!target.hasAttribute('tabindex')) {
+      target.setAttribute('tabindex', '-1');
+      target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true });
+    }
+    target.focus({ preventScroll: true });
+  }, []);
+
+  // Only hand off focus once the pill actually disappears while keyboard focus
+  // was on it (whether dismissed by reaching the end on click/Enter or by
+  // scrolling down with PageDown). While the pill stays up for another page
+  // step, focus remains on the pill. Focusing the dock at the bottom of the
+  // scroller keeps the next Tab at the revealed end instead of jumping back up.
+  useEffect(() => {
+    if (pill) return undefined;
+    if (!pillWasFocusedRef.current) return undefined;
+    pillWasFocusedRef.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body) {
+      focusRevealed(scrollerOf(dockRef.current?.parentElement));
+    }
+    return undefined;
+  }, [pill, focusRevealed]);
 
   // The band is drawn from the dock, which sits inside the scroller's
   // padding. Measure how far the band has to reach to span the visible area
@@ -507,6 +534,14 @@ export function FollowTail({ padRef, pill, onResume }) {
     const dock = dockRef.current;
     const scroller = scrollerOf(dock?.parentElement);
     if (!pill || !dock || !scroller) return undefined;
+    const onDockFocusIn = () => { pillWasFocusedRef.current = true; };
+    const onDockFocusOut = (event) => {
+      if (event.relatedTarget && !dock.contains(event.relatedTarget)) {
+        pillWasFocusedRef.current = false;
+      }
+    };
+    dock.addEventListener('focusin', onDockFocusIn);
+    dock.addEventListener('focusout', onDockFocusOut);
     const place = () => {
       if (scroller.clientHeight === 0) return;
       const box = scroller.getBoundingClientRect();
@@ -546,6 +581,8 @@ export function FollowTail({ padRef, pill, onResume }) {
     return () => {
       sizes?.disconnect();
       cancelAnimationFrame(frame);
+      dock.removeEventListener('focusin', onDockFocusIn);
+      dock.removeEventListener('focusout', onDockFocusOut);
       scroller.removeEventListener('focusin', onFocusIn);
       scroller.removeAttribute('data-new-below');
     };

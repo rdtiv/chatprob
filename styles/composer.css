@@ -71,6 +71,11 @@
   outline: none;
 }
 
+.message-input[readonly] {
+  color: var(--ink-3);
+  cursor: default;
+}
+
 /* Send: one circle, three states. Empty composer: a hairline ring with a
    quiet arrow (disabled). Text present: solid accent (.is-ready). Reply in
    flight: the same circle becomes Stop (.is-stop, type=button). */

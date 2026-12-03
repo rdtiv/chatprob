@@ -41,7 +41,7 @@ export function RequestEchoBody({ echoedMessages, echoedTools, echoedToolChoice 
 export function RequestEchoNote({ echoedTools }) {
   return (
     <>
-      This is the literal array we sent, system prompt included. Pale blocks were part of an earlier request; dark blocks are the newest exchange. The newest reply is missing on purpose: it didn&rsquo;t exist when this request was sent — it only gets replayed in the <em>next</em> request. The chart&rsquo;s token counts run a little higher than these message bodies — the chat wrapper is counted too.{Array.isArray(echoedTools) && echoedTools.length > 0 ? ' The tools block is how the model knew a weather function existed — nothing in the system prompt mentions it; the description inside that block is the only documentation the model gets, and its tokens are counted in the prompt.' : ''}
+      This is the literal array we sent, system prompt included. Pale blocks were part of an earlier request; dark blocks are the newest exchange. The newest reply is missing on purpose: it didn&rsquo;t exist when this request was sent, so it only gets replayed in the <em>next</em> request. The chart&rsquo;s token counts run a little higher than these message bodies because the message framing is counted too.{Array.isArray(echoedTools) && echoedTools.length > 0 ? ' The tools block is how the model knew a weather function existed. Nothing in the system prompt mentions it; the description inside that block is the only documentation the model gets, and its tokens are counted in the prompt.' : ''}
     </>
   );
 }
