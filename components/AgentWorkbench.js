@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FollowProvider, FollowTail, useStreamFollow } from './useStreamFollow';
-import { AGENT_SCENARIOS, AGENT_STEP_OPTIONS, agentChangeChips } from '../lib/agentScenarios';
+import { AGENT_SCENARIOS, AGENT_STEP_OPTIONS, agentChangeChips, getAgentScenario } from '../lib/agentScenarios';
 import { AGENT_TOOL_DOCS } from '../lib/agentTools';
 import {
   applyAgentEvent,
@@ -487,7 +487,7 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
   // Open the chosen example ready for reading and editing. Nothing runs
   // until the visitor presses the run button.
   const handlePickScenario = (scenarioId) => {
-    const scenario = AGENT_SCENARIOS.find((item) => item.id === scenarioId);
+    const scenario = getAgentScenario(scenarioId);
     if (!scenario) return;
     abortActive();
     runIdRef.current += 1;
@@ -546,7 +546,9 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
     }
   };
 
-  const activeScenario = AGENT_SCENARIOS.find((s) => s.id === session.scenarioId) || null;
+  // A goal id that is no longer on the list resolves to the goal it was
+  // folded into, or to none; neither is an error.
+  const activeScenario = getAgentScenario(session.scenarioId);
   const maxMessageCount = session.steps.reduce((acc, s) => Math.max(acc, s.messageCount || 0), 2);
   const loopStepsTaken = session.steps.filter((s) => !s.forcedWrapUp).length;
   const liveStep = session.status === 'running' ? session.steps[session.steps.length - 1] : null;
