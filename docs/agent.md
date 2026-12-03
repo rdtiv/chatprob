@@ -25,14 +25,14 @@ An agent is the tool call from lab 3, repeated. The model asks for a tool, our s
 5. Read **Final answer** against the trail. Every fact in the answer should be in a tool result.
 6. Under **Now change something**, press **Allow only 2 steps**. Our server stops the loop at the limit and asks the model to answer with what it has. A note under the answer begins "Step limit reached".
 
-The other examples: **Is weather still holding Beacon's order?** mixes made-up records with real weather, so its answer can change from day to day. **Replace or refund Maya's clips?** needs the first step's answer before the second step can be asked. **Ask for an action it cannot take** tells the agent to refund a card and send an email. It has no tool for either, so the most it can honestly do is say so.
+The other examples: **Is weather still holding Beacon's order?** mixes made-up records with real weather, so its answer can change from day to day. Its goal sets the order of the work: find the account, find the order still in transit and the city it is held in, and only then check the weather there. **Replace or refund Maya's clips?** needs the first step's answer before the second step can be asked. **Ask for an action it cannot take** tells the agent to refund a card and send an email. It has no tool for either, so the most it can honestly do is say so.
 
 ## What to notice
 
 - **The model picks the steps.** In lab 5 the stages were fixed by our server. Here the model chooses which tool to ask for next, and two runs of one goal can take different paths.
 - **The conversation grows.** Each step sends everything gathered so far, so later steps cost more input tokens than earlier ones.
 - **The step limit is enforced by our server.** It is not a polite request in the prompt. At the limit, our server sends one last request that does not allow tool calls.
-- **Correct facts can still lead to a wrong answer.** In one run of the weather example, the model asked for the weather before it knew the city, got a result for an unrelated place, and reported it as Denver's. Every tool did its job. The judgment was missing.
+- **Correct facts can still lead to a wrong answer.** A tool returns what it was asked for. The model chooses what to ask and how to read the result. The weather tool shows this: the weather service matches place names loosely, so a wrong or vague name gets real weather for somewhere else. When that happens, the step's card adds an **Asked for** row and a note naming the place that answered, and the tool result tells the model the same.
 
 ## For maintainers
 
@@ -40,8 +40,8 @@ The other examples: **Is weather still holding Beacon's order?** mixes made-up r
 - **Model.** The same as Generate: the `openai` package, `OPENAI_API_KEY`, and `OPENAI_MODEL` or `gpt-4o-mini`. The weather tool needs `WEATHER_API_KEY`.
 - **What the page sends.** The goal, up to 2,000 characters, and a step limit. A body that carries its own `tools` is refused with status `400`: the tool list belongs to our server.
 - **Limits.** The step limit is held between 1 and 6, and the page offers 2, 4 and 6. Each step runs at most four tool calls. At the limit, the last request is sent with `tool_choice: "none"`.
-- **The loop.** `lib/agentRun.js`.
-- **The tools.** `lib/agentTools.js` holds the six descriptions and the code behind them. `calculate` reads arithmetic with its own small parser and never runs text as code.
+- **The loop.** `lib/agentRun.js`. It also holds `AGENT_SYSTEM_PROMPT`, the standing instructions sent with every goal: check facts with tools, wait for an earlier result when a later tool needs it, and treat live weather as a reading of right now only.
+- **The tools.** `lib/agentTools.js` holds the six descriptions and the code behind them. `calculate` reads arithmetic with its own small parser and never runs text as code. A `get_weather` result carries `requested_location` (what the model asked for), `observed` (a reminder that the reading is for right now), and `match_warning` when a different place answered.
 - **The records.** `lib/agentData.js`. Every account, order and policy is made up. Only the weather is real.
 - **Examples.** `lib/agentScenarios.js`: the four goals and the step-limit chips.
 - **Screen.** `components/AgentWorkbench.js`.
