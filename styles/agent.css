@@ -268,6 +268,36 @@
   color: var(--ink-3);
 }
 
+/* One row whether or not Stop is showing: the hint gives up width, and wraps
+   inside its own cell, instead of the row breaking in two and pushing the
+   trail down while a run is in flight. */
+@media (min-width: 681px) {
+  .agent-task-controls {
+    flex-wrap: nowrap;
+  }
+
+  .agent-step-cap {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-wrap: nowrap;
+  }
+
+  .agent-step-cap-label,
+  .agent-step-cap-pills {
+    flex: none;
+  }
+
+  .agent-step-cap-hint {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .agent-run {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+}
+
 .agent-ready-hint {
   padding: 16px 24px;
   border-radius: var(--r-card);
@@ -310,6 +340,12 @@
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--ink);
+}
+
+/* The counts keep their own line under the status, so the strip is the same
+   height while the loop runs (a long status) and once it has finished. */
+.agent-loop-meter-stats {
+  flex-basis: 100%;
 }
 
 /* Counts and timings are data: mono. */
@@ -1094,6 +1130,12 @@
   .agent-task-controls {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  /* A live status runs to two lines at this width; the finished one is
+     shorter. Both get the same room. */
+  .agent-loop-status-line {
+    min-height: 3em;
   }
 
   /* Four boxes deep is too much on a phone: each level gives back padding. */
