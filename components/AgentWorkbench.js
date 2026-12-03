@@ -464,6 +464,13 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
         },
         { signal: controller.signal }
       );
+      if (runIdRef.current === myRunId && !controller.signal.aborted) {
+        setSession((prev) =>
+          prev.status === 'running'
+            ? failAgentRun(prev, 'The agent loop ended before it finished. Try again.')
+            : prev
+        );
+      }
     } catch (error) {
       if (controller.signal.aborted || error?.name === 'AbortError') return;
       if (runIdRef.current !== myRunId) return;
@@ -576,7 +583,7 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
 
           <ToolsDrawer open={toolsOpen} onToggle={() => setToolsOpen((v) => !v)} />
 
-          <div className="agent-scenario-grid" role="list" aria-label="Starter agent tasks">
+          <div className="agent-scenario-grid" role="group" aria-label="Starter agent tasks">
             {AGENT_SCENARIOS.map((scenario, idx) => (
               <button
                 key={scenario.id}
@@ -584,13 +591,13 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
                 className="agent-scenario-card"
                 onClick={() => handlePickScenario(scenario)}
               >
-                <div className="agent-scenario-top">
+                <span className="agent-scenario-top">
                   <span className="agent-scenario-index">Task {idx + 1}</span>
                   <span className="agent-scenario-run">Open task →</span>
-                </div>
-                <h2 className="agent-scenario-title">{scenario.title}</h2>
-                <p className="agent-scenario-blurb">{scenario.blurb}</p>
-                <p className="agent-scenario-coach">{scenario.coach}</p>
+                </span>
+                <span className="agent-scenario-title">{scenario.title}</span>
+                <span className="agent-scenario-blurb">{scenario.blurb}</span>
+                <span className="agent-scenario-coach">{scenario.coach}</span>
               </button>
             ))}
           </div>
@@ -686,13 +693,13 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange }) {
           )}
 
           {session.steps.length > 0 && (
-            <div className="agent-loop-meter" aria-live="polite">
+            <div className="agent-loop-meter">
               <div className="agent-loop-meter-top">
                 <div className="agent-loop-status-line">
                   {session.status === 'running' && (
                     <span className="agent-pulse-dot" aria-hidden="true" />
                   )}
-                  <span className="agent-loop-status-text">
+                  <span className="agent-loop-status-text" aria-live="polite" aria-atomic="true">
                     {session.status === 'running' && liveStep
                       ? `Happening now — Step ${liveStep.step}: ${describeStepHeadline(liveStep)}`
                       : session.status === 'done'

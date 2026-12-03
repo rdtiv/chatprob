@@ -494,8 +494,9 @@
 }
 
 .agent-run-btn-stop {
-  background: var(--danger-ink);
-  color: #fff;
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  border: 1px solid var(--danger-line);
 }
 
 .agent-run-btn-stop:hover {
