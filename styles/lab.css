@@ -1,0 +1,491 @@
+/* The lab template: the opening, the strip, the example cards, the crumb,
+   the receipt, "Now change something" and the Next footer. Every lab renders
+   these same pieces from components/lab; surfaces, buttons and chips come
+   from base.css. Cross-file source order is load-bearing: keep the @import
+   order in globals.css. */
+
+/* The drawn "≠" inside a catch line. */
+.lab-ne {
+  display: inline-block;
+  width: 0.72em;
+  height: 0.72em;
+  margin: 0 0.3em;
+  vertical-align: -0.02em;
+}
+
+/* --- Opening --------------------------------------------------------------- */
+
+.lab-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.lab-eyebrow {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.lab-eyebrow-kicker {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-3);
+}
+
+.lab-title {
+  margin: 12px 0 16px;
+  font-size: var(--fs-2xl);
+  font-weight: 400;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.lab-lesson {
+  margin: 0;
+  max-width: 60ch;
+  font-size: var(--fs-lg);
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+/* You send / Comes back / The catch. */
+.lab-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 32px 0 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.lab-strip-cell {
+  padding: 18px 20px;
+  border-left: 1px solid var(--line);
+}
+
+.lab-strip-cell:first-child {
+  border-left: 0;
+}
+
+.lab-strip dt {
+  margin-bottom: 4px;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+.lab-strip dd {
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.lab-strip-cell.is-catch dt {
+  font-weight: 500;
+  color: var(--accent-text);
+}
+
+/* An example is open: the eyebrow and the catch, one line each. */
+.lab-intro.is-compact {
+  gap: 4px;
+}
+
+.lab-catch-line {
+  margin: 0;
+  max-width: 72ch;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.lab-catch-term {
+  font-weight: 500;
+  color: var(--accent-text);
+}
+
+/* --- Example cards --------------------------------------------------------- */
+
+.lab-examples {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 40px;
+}
+
+.lab-example {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 132px;
+}
+
+.lab-example:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.lab-example-title {
+  font-size: var(--fs-lg);
+  line-height: var(--lh-snug);
+}
+
+.lab-example-blurb {
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+/* --- An open example ------------------------------------------------------- */
+
+.lab-crumb {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 36px;
+}
+
+.lab-crumb-back {
+  margin-left: -8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--ink-2);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+@media (hover: hover) {
+  .lab-crumb-back:hover:not(:disabled) {
+    background: var(--wash);
+    color: var(--ink);
+  }
+}
+
+.lab-crumb-back:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.lab-crumb-position {
+  margin-left: auto;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.lab-example-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lab-example-heading {
+  margin: 0;
+  font-size: var(--fs-xl);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.lab-example-sub {
+  margin: 0;
+  max-width: 68ch;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+/* The main action and what sits beside it. */
+.lab-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+}
+
+/* model · time · tokens · cost. Data: mono, quiet. */
+.lab-receipt {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.lab-receipt-sep {
+  color: var(--line-2);
+}
+
+.lab-exact {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.lab-exact .request-echo-panel,
+.lab-exact .request-echo-note {
+  align-self: stretch;
+}
+
+/* What a lab sent, message by message: the role, then the text. Analyze
+   shows two of these blocks (the code request and the write-up request),
+   Agent shows one. */
+.lab-exact-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+}
+
+.lab-exact-block + .lab-exact-block {
+  border-top: 1px solid var(--line);
+}
+
+.lab-exact-list {
+  list-style: none;
+  margin: 0;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lab-exact-block .lab-exact-list {
+  padding: 0;
+}
+
+.lab-exact-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+
+.lab-exact-role {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--accent-text);
+}
+
+.lab-exact-body {
+  margin: 0;
+  max-height: 180px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* --- Now change something -------------------------------------------------- */
+
+.lab-change {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.lab-change-label {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+.lab-change-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lab-change-note {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+/* --- Next footer ----------------------------------------------------------- */
+
+.lab-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 48px;
+  padding: 24px 28px;
+  border-radius: var(--r-card);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.lab-next-text {
+  min-width: 0;
+}
+
+.lab-next-eyebrow {
+  margin: 0 0 4px;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--on-ink-muted);
+}
+
+.lab-next-bridge {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: var(--fs-lg);
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  font-optical-sizing: auto;
+  text-wrap: balance;
+}
+
+.lab-next-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--on-ink);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+}
+
+@media (hover: hover) {
+  .lab-next-button:hover {
+    opacity: 0.88;
+  }
+}
+
+.lab-next-button:active {
+  transform: translateY(1px);
+}
+
+.lab-next-button:focus-visible {
+  outline-color: var(--on-ink);
+}
+
+/* The slim footer under an open Generate conversation: one row, so it never
+   pushes the newest reply off the screen. */
+.lab-next.is-compact {
+  gap: 16px;
+  padding: 12px 12px 12px 20px;
+}
+
+.lab-next.is-compact .lab-next-bridge {
+  font-size: var(--fs-md);
+}
+
+/* --- Phones ---------------------------------------------------------------- */
+@media (max-width: 860px) {
+  .lab-title {
+    margin: 8px 0 12px;
+    font-size: var(--fs-xl);
+    line-height: 1.15;
+  }
+
+  .lab-lesson {
+    font-size: var(--fs-md);
+    line-height: 1.55;
+  }
+
+  .lab-strip {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 24px;
+  }
+
+  .lab-strip-cell {
+    padding: 14px 16px;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .lab-strip-cell:first-child {
+    border-top: 0;
+  }
+
+  .lab-examples {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 28px;
+  }
+
+  .lab-example {
+    min-height: 0;
+    padding: 20px;
+  }
+
+  .lab-crumb-back {
+    min-height: 44px;
+  }
+
+  .lab-example-heading {
+    font-size: var(--fs-lg);
+    line-height: 1.25;
+  }
+
+  .lab-next {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    margin-top: 40px;
+    padding: 20px;
+  }
+
+  .lab-next.is-compact {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 24px;
+    padding: 10px 10px 10px 16px;
+  }
+
+  .lab-next.is-compact .lab-next-eyebrow {
+    margin: 0;
+  }
+
+  .lab-next.is-compact .lab-next-bridge {
+    display: none;
+  }
+}

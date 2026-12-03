@@ -1,6 +1,6 @@
 /* Reset, page defaults and the shared component primitives (buttons, chips,
    cards, fields). Every lab is built from the rules in this file, so a button
-   in Agent is the same button as in Evaluate. Cross-file source order is
+   in Agent is the same button as in Decide. Cross-file source order is
    load-bearing: keep the @import order in globals.css. */
 
 * {
@@ -95,9 +95,10 @@ kbd {
    section headings. */
 .home-title,
 .home-card-name,
-.agent-picker-title,
-.decision-pick-title,
-.agent-scenario-title,
+.lab-title,
+.lab-example-title,
+.lab-example-heading,
+.home-group-title,
 .decision-card-head h2,
 .decision-card-head h3,
 .code-step-head h2,
@@ -132,8 +133,7 @@ kbd {
 
 /* Cards that are themselves the button. */
 .home-card,
-.decision-pick,
-.agent-scenario-card {
+.lab-example {
   font: inherit;
   color: inherit;
   text-align: left;
@@ -150,23 +150,21 @@ kbd {
 
 @media (hover: hover) {
   .home-card:hover,
-  .decision-pick:hover,
-  .agent-scenario-card:hover {
+  .lab-example:hover:not(:disabled) {
     border-color: var(--ink-3);
     box-shadow: var(--shadow-card-hover);
   }
 }
 
 .home-card:active,
-.decision-pick:active,
-.agent-scenario-card:active {
+.lab-example:active:not(:disabled) {
   background: var(--paper);
 }
 
 /* --- Buttons -------------------------------------------------------------
    Primary: solid accent, white text, pill. The one main action of a lab. */
-.decision-run-button,
-.agent-run-btn {
+.lab-run-button,
+.home-start {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -192,18 +190,18 @@ kbd {
     transform var(--dur-1) var(--ease);
 }
 
-.decision-run-button:hover:not(:disabled),
-.agent-run-btn:hover:not(:disabled) {
+.lab-run-button:hover:not(:disabled),
+.home-start:hover:not(:disabled) {
   background: var(--accent-hover);
 }
 
-.decision-run-button:active:not(:disabled),
-.agent-run-btn:active:not(:disabled) {
+.lab-run-button:active:not(:disabled),
+.home-start:active:not(:disabled) {
   transform: translateY(1px);
 }
 
-.decision-run-button:disabled,
-.agent-run-btn:disabled {
+.lab-run-button:disabled,
+.home-start:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -211,18 +209,15 @@ kbd {
 /* Secondary: surface, hairline, pill. */
 .refresh-button.is-text,
 .sampling-button,
-.workbench-back-btn,
 .agent-tools-chip,
 .agent-trace-expand-all,
-.agent-coach-dismiss,
 .agent-retry-btn,
 .agent-raw-toggle,
-.code-stop-button,
 .code-reask-btn,
 .code-table-retry,
 .code-flow-loop-btn,
 .code-fence-copy,
-.agent-run-btn.agent-run-btn-stop {
+.lab-run-button.is-stop {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -251,18 +246,15 @@ kbd {
 @media (hover: hover) {
   .refresh-button.is-text:hover:not(:disabled),
   .sampling-button:hover:not(:disabled),
-  .workbench-back-btn:hover:not(:disabled),
   .agent-tools-chip:hover:not(:disabled),
   .agent-trace-expand-all:hover:not(:disabled),
-  .agent-coach-dismiss:hover:not(:disabled),
   .agent-retry-btn:hover:not(:disabled),
   .agent-raw-toggle:hover:not(:disabled),
-  .code-stop-button:hover:not(:disabled),
   .code-reask-btn:hover:not(:disabled),
   .code-table-retry:hover:not(:disabled),
   .code-flow-loop-btn:hover:not(:disabled),
   .code-fence-copy:hover:not(:disabled),
-  .agent-run-btn.agent-run-btn-stop:hover:not(:disabled) {
+  .lab-run-button.is-stop:hover:not(:disabled) {
     background: var(--wash);
     border-color: var(--ink-3);
     color: var(--ink);
@@ -271,13 +263,10 @@ kbd {
 
 .refresh-button.is-text:active:not(:disabled),
 .sampling-button:active:not(:disabled),
-.workbench-back-btn:active:not(:disabled),
 .agent-tools-chip:active:not(:disabled),
 .agent-trace-expand-all:active:not(:disabled),
-.agent-coach-dismiss:active:not(:disabled),
 .agent-retry-btn:active:not(:disabled),
 .agent-raw-toggle:active:not(:disabled),
-.code-stop-button:active:not(:disabled),
 .code-reask-btn:active:not(:disabled),
 .code-table-retry:active:not(:disabled),
 .code-flow-loop-btn:active:not(:disabled),
@@ -291,7 +280,6 @@ kbd {
 .code-table-retry,
 .code-flow-loop-btn,
 .code-fence-copy,
-.agent-coach-dismiss,
 .agent-trace-expand-all,
 .agent-tools-chip,
 .agent-retry-btn {
@@ -334,9 +322,8 @@ kbd {
 }
 
 /* --- Chips ---------------------------------------------------------------
-   One chip: wash, pill. Starter prompts and follow-ups in every lab. */
-.prompt-chip,
-.code-followup-chip {
+   One chip: wash, pill. The "Now change something" chips in every lab. */
+.lab-chip {
   display: inline-flex;
   align-items: center;
   min-height: 40px;
@@ -360,20 +347,17 @@ kbd {
 }
 
 @media (hover: hover) {
-  .prompt-chip:hover:not(:disabled),
-  .code-followup-chip:hover:not(:disabled) {
+  .lab-chip:hover:not(:disabled) {
     background: var(--surface);
     border-color: var(--ink-3);
   }
 }
 
-.prompt-chip:active:not(:disabled),
-.code-followup-chip:active:not(:disabled) {
+.lab-chip:active:not(:disabled) {
   background: var(--line);
 }
 
-.prompt-chip:disabled,
-.code-followup-chip:disabled {
+.lab-chip:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
