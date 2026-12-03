@@ -7,6 +7,7 @@ import {
   end,
   innerConsumes,
   keyScrolls,
+  leave,
   rest,
   resume,
   revealTop,
@@ -26,6 +27,8 @@ import NewBelowPill from './NewBelowPill';
 //                        is the new turn; the value "start" means "the top of
 //                        the page")
 //   data-follow-edge     the newest content (the last one in the page counts)
+//   data-follow-end      the end of everything a finished run produced, where
+//                        that is further down than the newest content mark
 //   data-follow-stage    a stage heading inside the turn
 
 export const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -88,6 +91,7 @@ function measure(scroller, padEl) {
   const origin = originOf(scroller);
   const anchorEl = last(scroller, 'data-follow-anchor');
   const edgeEl = last(scroller, 'data-follow-edge');
+  const endEl = last(scroller, 'data-follow-end');
   let anchorTop = null;
   if (anchorEl) {
     anchorTop = anchorEl.getAttribute('data-follow-anchor') === 'start'
@@ -109,6 +113,7 @@ function measure(scroller, padEl) {
       : scroller.scrollHeight,
     anchorTop,
     edgeBottom: edgeEl ? edgeEl.getBoundingClientRect().bottom - origin : null,
+    endBottom: endEl ? endEl.getBoundingClientRect().bottom - origin : null,
     stageTops,
   };
 }
@@ -196,7 +201,15 @@ export function useStreamFollow(nodeRef, { live = false } = {}) {
   const run = useCallback(() => {
     const scroller = getScroller();
     const metrics = measure(scroller, padRef.current);
-    if (!metrics) return;
+    if (!metrics) {
+      // The lab is out of sight: a pill that was waiting there is finished.
+      const left = leave(stateRef.current);
+      if (left !== stateRef.current) {
+        stateRef.current = left;
+        setPill(false);
+      }
+      return;
+    }
     apply(scroller, tick(stateRef.current, metrics));
   }, [apply, getScroller]);
 
@@ -345,7 +358,8 @@ export function useStreamFollow(nodeRef, { live = false } = {}) {
     clearTimeout(arriveTimerRef.current);
   }, []);
 
-  // The pill: jump to the newest content and follow again.
+  // The pill. During a run: jump to the newest content and follow again.
+  // After a run: one page forward, never past the end of what it produced.
   const resumeFollow = useCallback(() => {
     const scroller = getScroller();
     const metrics = measure(scroller, padRef.current);
@@ -455,12 +469,42 @@ export function useInnerFollow(ref, active, content) {
 }
 
 // The last thing inside a lab's scroller: the reserved space, and the pill
-// docked at the bottom edge of the visible area.
+// docked in its band along the bottom edge of the visible area.
 export function FollowTail({ padRef, pill, onResume }) {
+  const dockRef = useRef(null);
+
+  // The band is drawn from the dock, which sits inside the scroller's
+  // padding. Measure how far the band has to reach to span the visible area
+  // from side to side and down to its bottom edge.
+  useBrowserLayoutEffect(() => {
+    const dock = dockRef.current;
+    const scroller = scrollerOf(dock?.parentElement);
+    if (!pill || !dock || !scroller) return undefined;
+    const place = () => {
+      if (scroller.clientHeight === 0) return;
+      const box = scroller.getBoundingClientRect();
+      const at = dock.getBoundingClientRect();
+      const left = box.left + scroller.clientLeft;
+      const bottom = box.top + scroller.clientTop + scroller.clientHeight;
+      dock.style.setProperty('--band-left', `${Math.round(left - at.left)}px`);
+      dock.style.setProperty('--band-width', `${scroller.clientWidth}px`);
+      dock.style.setProperty('--band-drop', `${Math.round(at.bottom - bottom)}px`);
+    };
+    place();
+    // Lets the stylesheet keep a control reached with Tab clear of the band.
+    scroller.setAttribute('data-new-below', '');
+    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    sizes?.observe(scroller);
+    return () => {
+      sizes?.disconnect();
+      scroller.removeAttribute('data-new-below');
+    };
+  }, [pill]);
+
   return (
     <>
       <div ref={padRef} className="follow-pad" aria-hidden="true" />
-      <NewBelowPill visible={pill} onClick={onResume} />
+      <NewBelowPill visible={pill} onClick={onResume} dockRef={dockRef} />
     </>
   );
 }

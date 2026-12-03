@@ -1226,12 +1226,13 @@ export default function ChatInterface() {
             </div>
           )}
           {costPanel}
+          {/* Once a turn has settled, everything it produced counts as its
+              newest content: the receipt, the exact request, the cost card.
+              The next-lab card below is not part of the turn. */}
+          {hasConversation && !isLoading && <div data-follow-edge="" />}
           {hasConversation && !isLoading && (
             <NextLab labId="generate" onOpenLab={switchMode} onHome={goHome} compact />
           )}
-          {/* Once a turn has settled, everything it produced counts as its
-              newest content: the receipt, the exact request, the cost card. */}
-          {hasConversation && !isLoading && <div data-follow-edge="" />}
           <FollowTail {...follow.tail} />
           </FollowProvider>
         </div>

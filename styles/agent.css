@@ -1138,6 +1138,14 @@
     min-height: 3em;
   }
 
+  /* The step buttons wrap to a second row at the third step. Hold room for
+     two rows (two 31px buttons and the 8px gap) from the first step, so the
+     trail below does not jump when that row appears. */
+  .agent-loop-track {
+    min-height: 70px;
+    align-content: flex-start;
+  }
+
   /* Four boxes deep is too much on a phone: each level gives back padding. */
   .agent-trace-card {
     padding: 16px;

@@ -498,7 +498,9 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
           <ExampleCards examples={EXAMPLE_CARDS} onPick={pick} />
         </>
       ) : (
-        <div className="decision-expand" key={scenario.id}>
+        // For the "New below" pill: a scored example ends at its last chip,
+        // not at the next-lab card under it.
+        <div className="decision-expand" key={scenario.id} data-follow-end={result ? '' : undefined}>
           <LabIntro labId="decide" compact />
           <LabCrumb onBack={reset} index={scenarioIndex} total={DECISION_SCENARIOS.length} />
           <ExampleHead title={scenario.cardTitle} blurb={scenario.blurb} />
