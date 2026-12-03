@@ -1,20 +1,20 @@
 # Inside ChatProb
 
-A walkthrough of **Generate**, from the first word you type to the moment the model asks our server to look something up for it. Ten chapters, one sitting, every term defined the first time you need it. Generate is where large language models (LLMs) write token by token. The header's other tabs are separate benches. **Evaluate** is four short situations, no chat, in [Evaluate](decision.md). **Analyze** is four saved tables: you ask, the model writes the count, and this page runs it, in [Analyze](code.md).
+A walkthrough of **Generate**, lab 2 of 6, from the first word you type to the moment the model needs a fact it cannot know. Ten chapters, one sitting, every term defined the first time you need it. Generate is where a language model (LLM) writes token by token. The other five labs have their own short pages: [Call](call.md), [Tools](tools.md), [Decide](decision.md), [Analyze](code.md) and [Agent](agent.md).
 
-The [README](../README.md) is the catalogue: what is true of the app, feature by feature. This document is the path: the order to meet those features in so that each one explains the next. When a feature changes, the README changes first and the matching chapter follows.
+The [README](../README.md) is the map: the six labs, how to run the site, and where things live in the code. This document is the path through one lab: the order to meet its features in so that each one explains the next.
 
 Terms in **bold** are defined on first use and collected in the [glossary](glossary.md).
 
 ## 0. One request, seen from the inside
 
-ChatProb is a chat window with the lid off. You type a message, a language model answers, and around that answer the app shows you what it normally hides: how sure the model was about each word, which other words it nearly chose, what the whole conversation was sent back to it every single turn, what that cost, and — at the end — the model writing a request for our server to run instead of an answer.
+ChatProb is a chat window with the lid off. You type a message, a language model answers, and around that answer the app shows you what it normally hides: how sure the model was about each word, which other words it nearly chose, what the whole conversation was sent back to it every single turn, what that cost, and — at the end — the point where words alone are not enough and the next lab takes over.
 
-Four everyday words carry the first chapters, and none of them is in the glossary because none of them needs to be. The **language model** is the program that writes the replies; here it is OpenAI's `gpt-4o-mini`, reached through the Chat Completions API. A **prompt** is what you send it. A **reply** is what comes back. A **request** is one round trip from our server to OpenAI and back — and one of the lessons ahead is that a single chat turn is not always a single request.
+Four everyday words carry the first chapters. The **language model** is the program that writes the replies; here it is OpenAI's `gpt-4o-mini`, reached through the Chat Completions API. A **prompt** is what you send it. A **reply** is what comes back. A **request** is one round trip from our server to OpenAI and back — and one of the lessons ahead is that a single chat turn is not always a single request.
 
 ### Two curricula
 
-The app already teaches some of this by itself. Three coach marks appear in order for a first-time visitor: one on the colors (chapter 2), one on the reply tabs (chapter 5), one on the cost card (chapter 7). A follow-up chip, **Now give it the tool**, hands you chapter 9 at the one moment it is legible. Everything else — how the draw works, what the candidate card really shows, what the model forgets and why, what a training cutoff is — the app demonstrates but does not narrate. That is this document's job.
+The app already teaches some of this by itself. Three coach marks appear in order for a first-time visitor: one on the colors (chapter 2), one on the reply tabs (chapter 5), one on the cost card (chapter 7). A chip, **Give it a tool →**, opens the Tools lab at the one moment chapter 9 needs it. Everything else — how the draw works, what the candidate card really shows, what the model forgets and why, what a training cutoff is — the app demonstrates but does not narrate. That is this document's job.
 
 ### Why this model, and why this server
 
@@ -22,13 +22,13 @@ The app already teaches some of this by itself. Three coach marks appear in orde
 
 ### The one sitting
 
-Every **Try it** in this document is one step in a single scripted conversation. Do them in order, in one chat, and each screen sets up the next. Three rules keep it on the rails:
+Every **Try it** in this document is one exercise in a single scripted conversation. Do them in order, in one chat, and each screen sets up the next. Three rules keep it on the rails:
 
-- **Do not click any of the empty-screen chips.** They are good prompts, but clicking one skips the tokenizer lesson in chapter 1, and clicking the Denver one first moves chapters 8 and 9 to the front of the sitting.
-- **Inside Controls, stay in the Sampling group until a step says otherwise.** Delivery is touched in step 5, Memory in step 6, and Tools never by hand — a chip turns it on for you in step 8. Flip Tools early and the weather question becomes a tool call before you have seen the model admit it cannot know.
-- **Do not Reset.** The chips you skipped do not come back mid-conversation, and the script never needs them.
+- **Do not pick any of the four example cards.** They are good prompts, but picking one skips the tokenizer lesson in chapter 1, and picking **Ask about today** first moves chapter 8 to the front of the sitting. Type in the composer under the cards instead.
+- **Inside Controls, stay in the Sampling group until an exercise says otherwise.** Delivery is touched in exercise 5 and Memory in exercise 6.
+- **Do not Reset.** It clears the conversation, and every exercise builds on the one before.
 
-The nine steps, in brief — each chapter repeats its own:
+The nine exercises, in brief — each chapter repeats its own:
 
 1. Type **strawberry**.
 2. Send it; watch the reply arrive; read the colors.
@@ -37,7 +37,7 @@ The nine steps, in brief — each chapter repeats its own:
 5. Turn **Stream the reply** off; send **Write two different metaphors for rain.**; turn streaming back on.
 6. Send **My name is Ada. Remember it.**; turn on **Forget older turns**; send **What is my name?**; turn **Forget older turns** off again.
 7. Send **What's the weather in Denver right now?**
-8. Click **Now give it the tool**.
+8. Click **Give it a tool →**, run the weather example in the Tools lab, and come back to Generate.
 9. Reload the page.
 
 The sitting is written for a desktop browser; on a touch screen the card and Controls become bottom sheets, and *click* means tap. *Send* means the circle at the right of the composer — it is a hollow ring until you type, then fills with colour — or the Enter key; while a reply is arriving, that same circle becomes a **Stop** square.
@@ -48,9 +48,9 @@ Start with the composer. Its placeholder says *Your words become tokens*, and th
 
 A language model does not read letters and it does not read words. It reads **[tokens](glossary.md#token)**: chunks of text drawn from a fixed list called its **[vocabulary](glossary.md#vocabulary)**. Some tokens are whole words with a leading space (` the`), some are word fragments (`berry`), some are punctuation, some are a single byte of a character that did not fit anywhere else. The program that cuts text into those chunks is the **[tokenizer](glossary.md#tokenizer)**, and the tokenizer has no opinion about meaning — it is a lookup, run left to right, finding the longest chunk in the vocabulary that matches what comes next. The vocabulary `gpt-4o-mini` uses is called `o200k_base`, for its roughly two hundred thousand entries.
 
-Every piece of text that touches the model goes through this cut: your message, the system prompt you will meet in chapter 5, the model's own reply as it writes it, and — in chapter 9 — the weather report our server hands back. When the API bills you, it bills by the token. When the model's memory runs out, it runs out in tokens. When it miscounts the letters in a word, it is because it never saw the letters.
+Every piece of text that touches the model goes through this cut: your message, the system prompt you will meet in chapter 5, the model's own reply as it writes it, and — in the Tools lab — the weather report our server hands back. When the API bills you, it bills by the token. When the model's memory runs out, it runs out in tokens. When it miscounts the letters in a word, it is because it never saw the letters.
 
-### Try it — step 1
+### Try it — exercise 1
 
 Type **strawberry** into the composer and send it. Nothing about the text changes while you type — the composer is a plain text box. The tokenizer does its work on the user bubble that appears once you send: the app runs the same `o200k_base` cut on your message and paints the pieces in alternating tints, with an `≈ N tokens` count underneath. Once the reply lands that line becomes an addition that sums to the billed input — `N this message + M system and wrappers = P input tokens`. Later sends insert last turn's input as `from earlier turns` and last turn's selected reply as `last reply`. *strawberry* arrives as three pieces, not ten letters. That is why "how many r's are in strawberry" is a hard question for a model: it has to reason about letters it never received, inside chunks it cannot see into.
 
@@ -73,8 +73,8 @@ The token that was actually picked at each position is the **[sampled token](glo
 So: **the color of a word is the probability the model gave to the word that actually landed there.** Three bands, named in the legend:
 
 - **likely** — at or above 65%. Green. The model expected this word.
-- **toss-up** — between 35% and 65%. Yellow, with a thin underline so the signal survives without color.
-- **long shot** — below 35%. Red, with a thicker underline. The model picked a word it did not much expect.
+- **mixed** — between 35% and 65%. Yellow, with a thin underline so the signal survives without color.
+- **unlikely** — below 35%. Red, with a thicker underline. The model picked a word it did not much expect.
 
 Two readings of that rule are wrong, and the app refuses both. First: a red word is not a mistake or confusion. The model took a less likely path and kept going, and the next words were conditioned on it like any other; chapter 4 shows it was usually still one of the top few candidates. Second, and written into the legend as a flat sentence: **Likely ≠ true.** Green means the wording was expected. It says nothing about whether the claim is correct. A confidently green sentence can be confidently wrong, and the colors cannot tell you which.
 
@@ -92,28 +92,28 @@ The timing line has three shapes, and which one you get depends on the reply:
 - `reply 800 ms · streamed` — streamed, but the first and last token landed on the same millisecond. Short replies to *strawberry* often print this one.
 - `reply 2100 ms` — not streamed. First and last token arrived together because nothing was shown until everything had.
 
-You will get to compare the first two against the third in step 5, when the sitting turns streaming off for exactly one send. Do not toggle it now; chapter 6 needs the transcript the way it is.
+You will get to compare the first two against the third in exercise 5, when the sitting turns streaming off for exactly one send. Do not toggle it now; chapter 6 needs the transcript the way it is.
 
 While a reply is streaming its words are inert — no card until it settles, because the alternatives are still arriving. If a stream dies partway, the partial text stays on screen, marked as not part of the conversation, and is never sent back to the model.
 
-### Try it — step 2
+### Try it — exercise 2
 
 If you have not already, send **strawberry** and watch. Then read:
 
 - The colors. Find a yellow or red word and ask what the model might have expected instead — you will check your guess in chapter 4.
 - The underlines, which tell the bands apart without color.
-- The legend in the header: **likely**, **toss-up**, **long shot**, and beside them **Likely ≠ true.** The `?` next to the legend repeats the coach-mark sentence whenever you want it back.
-- The timing line under the reply. Note which of the three shapes it printed; step 5 compares against it.
+- The legend in the header: **likely**, **mixed**, **unlikely**, and beside them **Likely ≠ true.** The `?` next to the legend repeats the coach-mark sentence whenever you want it back.
+- The timing line under the reply. Note which of the three shapes it printed; exercise 5 compares against it.
 
-The first coach mark is on this reply; hovering a word advances it. Do not click anything yet — the next step does that deliberately.
+The first coach mark is on this reply; hovering a word advances it. Do not click anything yet — the next exercise does that deliberately.
 
 ### In this repo
 
-`confidenceColor` and `confidenceBand` in `lib/completionStats.js` turn a sampled token's logprob into the gradient and the three bands (`sure` / `unsure` / `very-unsure` internally; `likely` / `toss-up` / `long shot` in the legend in `components/ChatInterface.js`). `components/Message.js` draws each token as its own square-cornered span, so neighbours read as one band; a token that carries newlines of its own — `":\n\n"` is a common one — emits those breaks as `<br>` outside the span, and a newline-only token shows a dimmed `↵` instead of an empty box so you can still hover it for its candidates. The API route in `pages/api/chat.js` asks for these numbers with `logprobs: true` and `top_logprobs: 5` on every Chat Completions call. Streaming is the same route answering `application/x-ndjson`: a `meta` event with the request as sent, a `delta` event per streamed chunk per reply, carrying that chunk's tokens, a `done` event carrying `usage`, and an `error` event when something goes wrong mid-stream. `scripts/stream-spike.mjs` is the live check that streaming, three replies and logprobs all work together — run by hand, never in CI.
+`confidenceColor` and `confidenceBand` in `lib/completionStats.js` turn a sampled token's logprob into the gradient and the three bands (`sure` / `unsure` / `very-unsure` internally; `likely` / `mixed` / `unlikely` in the legend, from `LEGEND_BANDS` in `lib/coachCopy.js`). `components/Message.js` draws each token as its own square-cornered span, so neighbours read as one band; a token that carries newlines of its own — `":\n\n"` is a common one — emits those breaks as `<br>` outside the span, and a newline-only token shows a dimmed `↵` instead of an empty box so you can still hover it for its candidates. The API route in `pages/api/chat.js` asks for these numbers with `logprobs: true` and `top_logprobs: 5` on every Chat Completions call. Streaming is the same route answering `application/x-ndjson`: a `meta` event with the request as sent, a `delta` event per streamed chunk per reply, carrying that chunk's tokens, a `done` event carrying `usage`, and an `error` event when something goes wrong mid-stream. `scripts/stream-spike.mjs` is the live check that streaming, three replies and logprobs all work together — run by hand, never in CI.
 
 ## 3. Reshaping the odds
 
-The colors told you how likely each landed word was. This chapter is about the picking itself — the step between "the model has a probability for every token" and "one token lands" — because that step has knobs, and the app lets you turn them.
+The colors told you how likely each landed word was. This chapter is about the picking itself — the moment between "the model has a probability for every token" and "one token lands" — because that moment has knobs, and the app lets you turn them.
 
 Picture the model's output at one position as a **[distribution](glossary.md#distribution)**: the whole vocabulary laid out, each token with its probability, all of them summing to 100%. Next-token prediction produces that distribution. It does not produce a word. Something still has to choose one, and the choice is made by **[sampling](glossary.md#sampling)**: drawing a token at random, weighted by the distribution, so a 70% token lands about seven times in ten and a 2% token lands about once in fifty. This is why the same prompt gives different replies on different runs, why a red word is not an error, and why the next chapter's card has more than one row.
 
@@ -121,9 +121,9 @@ Picture the model's output at one position as a **[distribution](glossary.md#dis
 
 The app cannot show this part, because it happens inside the model, but it is worth holding the shape of it. Every token in the context window enters the model as a **[vector](glossary.md#vector)** — a list of a few thousand numbers learned in training, so that tokens used in similar ways sit near each other. The model is a stack of layers, and each layer is mostly **[matrix multiplication](glossary.md#matrix-multiplication)**: the vectors are multiplied by the weights, mixed with each other so every position can draw on the positions before it, and passed up. What comes out at the last position is one more vector, the **[hidden state](glossary.md#hidden-state)** — the model's compressed account of everything so far, in a space no human labelled. One final multiplication measures that vector against an entry for every token in the vocabulary and produces roughly two hundred thousand scores, the **[logits](glossary.md#logits)**. A softmax turns the logits into the distribution, and the logprobs the API returns are the log of it. So the vocabulary is not just where your words are cut from; it is the space the model answers in, one score per entry, every single position.
 
-Open **Controls** in the header and look at the first group, **Sampling**. Its four one-line notes are accurate, so they are quoted.
+Open **Controls** in the header and look at the first group, **Sampling**. Temperature is in front; open **Go deeper** for the other three. The one-line notes are accurate, so they are quoted.
 
-**[Temperature](glossary.md#temperature)** — *Flattens or sharpens the odds before sampling. 0 always takes the most likely token.* Before the draw, every logprob is divided by the temperature and the distribution is rebuilt. Below 1 the gaps between tokens widen: the favorite gets more likely, the long shots fade. Above 1 the gaps close: the favorite is still the favorite, but the draw wanders further. At exactly 0 there is no draw — the top token is taken every time, which the app calls winner-take-all. The slider runs from `0` to `1.8` in tenths and defaults to `1.0`, which is the distribution as the model produced it.
+**[Temperature](glossary.md#temperature)** — *Flattens or sharpens the odds before sampling. 0 always takes the most likely token.* Before the draw, every logprob is divided by the temperature and the distribution is rebuilt. Below 1 the gaps between tokens widen: the favorite gets more likely, the unlikely tokens fade. Above 1 the gaps close: the favorite is still the favorite, but the draw wanders further. At exactly 0 there is no draw — the top token is taken every time, which the app calls winner-take-all. The slider runs from `0` to `1.8` in tenths and defaults to `1.0`, which is the distribution as the model produced it.
 
 **[Top-p](glossary.md#top-p-nucleus-sampling)** — *Only considers the most likely tokens whose odds add up to this much. 1 considers everything.* This is **top-p**, also called nucleus sampling: sort the tokens by probability, keep the smallest set from the top whose probabilities add up past `p`, and draw from only that set. At `1` nothing is cut. At `0.5` the draw is confined to the favorites that together cover half the mass. The slider floor is `0.05`; the server will not go below `0.01`, because a top-p of zero has no tokens left to pick from.
 
@@ -133,17 +133,17 @@ Open **Controls** in the header and look at the first group, **Sampling**. Its f
 
 ### What the header tells you
 
-Close the panel and look at the **Controls** button. It always carries a `temp 1.0` chip, and it grows one more chip for every switch that has moved off its default — `streaming off`, `memory none` or `memory last 2`, `tool on`, `repeatable`. The rule behind this is simple and the rest of the sitting leans on it: **if a chip is showing, the next send will be shaped by it.** Every switch that has moved off its default earns a chip; the two secondary sliders, top-p and presence penalty, do not, so check the panel if you have touched those.
+Close the panel and look at the **Controls** button. It always carries a `temp 1.0` chip, and it grows one more chip for every switch that has moved off its default — `streaming off`, `memory none` or `memory last 2`, `repeatable`. The rule behind this is simple and the rest of the sitting leans on it: **if a chip is showing, the next send will be shaped by it.** Every switch that has moved off its default earns a chip; the two secondary sliders, top-p and presence penalty, do not, so check the panel if you have touched those.
 
 ### What moving the slider does — and does not — do
 
 Here is the second of three facts about temperature that this document keeps apart. Chapter 2 gave you the first: the color of a settled word never changes. This is the third, stated early because it is the one people assume wrongly: **moving the temperature slider changes the next request, not the reply on screen.** The reply to *strawberry* was sampled once, at the temperature that was set when you sent it. Nothing can resample it. A new temperature produces a new draw on the next send, with its own landed words and its own colors.
 
-So where are the live odds — the thing on screen that does move when the slider moves? It is in the next chapter, and it is the reason the next chapter's Try-it and this one are the same step.
+So where are the live odds — the thing on screen that does move when the slider moves? It is in the next chapter, and it is the reason the next chapter's Try-it and this one are the same exercise.
 
-### Try it — step 3, shared with chapter 4
+### Try it — exercise 3, shared with chapter 4
 
-Shared with chapter 4: pin a word first, then move the slider. Read chapter 4 and do the step once, for both.
+Shared with chapter 4: pin a word first, then move the slider. Read chapter 4 and do the exercise once, for both.
 
 ### In this repo
 
@@ -163,11 +163,11 @@ The card has two views, and the difference between them is the whole lesson.
 
 The card opens on **Of all words**. The rows are the tokens the model rated highest at this position — the API returns the **[top-5 candidates](glossary.md#top-5-candidates)** beside every sampled token, each with its own logprob — and the percentage beside each row is that token's real probability across the entire vocabulary, as the model produced it. The sampled token's row is marked. The card's note says the part people miss: *they do not add up to 100%.* Of course they do not; the other two hundred thousand tokens hold the rest. A position where the five rows sum to 40% is a position where the model was spread thin, and the card shows you that honestly rather than inflating the rows to fill the bar.
 
-Two details. If the landed word was not among the top five — a real long shot — it gets its own row below the list, labelled *landed — not in the top 5*, with its exact probability rather than a rounded zero. And rows under half a percent are dropped from the list (except the landed word, which is always shown), so a position with one dominant candidate shows one or two rows, not five padding entries.
+Two details. If the landed word was not among the top five — a truly unlikely pick — it gets its own row below the list, labelled *landed — not in the top 5*, with its exact probability rather than a rounded zero. And rows under half a percent are dropped from the list (except the landed word, which is always shown), so a position with one dominant candidate shows one or two rows, not five padding entries.
 
 ### What-if: only these
 
-Click **What-if: only these**. The same rows are now rescaled as if these were the only tokens in the vocabulary, so they do add up to 100% — at the temperature currently on the slider. This is a different quantity from the first view, a what-if rather than a measurement, and the card's note says so: *What-if: rescaled as if only these 5 words existed, at temp 1.0.* (On a long-shot word the count includes its extra row.)
+Click **What-if: only these**. The same rows are now rescaled as if these were the only tokens in the vocabulary, so they do add up to 100% — at the temperature currently on the slider. This is a different quantity from the first view, a what-if rather than a measurement, and the card's note says so: *What-if: rescaled as if only these 5 words existed, at temp 1.0.* (On a word from outside the top five, the count includes its extra row.)
 
 This view is the **[live odds](glossary.md#live-odds)**. Move the temperature slider on the card (or in Controls), and watch the percentages move while the rows stay put. Slide toward `0` and the top row climbs to `100.0%` while every other row reads `<0.001%` — that is winner-take-all, drawn. Slide toward `1.8` and the rows flatten toward each other. A line at the bottom of the card keeps the record straight while you do this: *Sampled at 1.0 · showing what-if at 0.3.* The word on screen was drawn at the first number; you are looking at what the odds would have been at the second.
 
@@ -177,7 +177,7 @@ The rescaling is a **[softmax](glossary.md#softmax)** — the same operation the
 
 The same frozen rows are where **[top-p](glossary.md#top-p-nucleus-sampling)** finally has something to move. Temperature reshapes the odds; top-p cuts the tail. The card carries both sliders so you can drag them while the five rows stay in view. On a wide window that is still the original 300px popover — no grabber, not a sheet. On a phone-width touch screen the card is a sheet and the same two sliders sit on it. Controls still works as a second path. Move top-p below `1` and watch: the smallest prefix of these rows whose odds add up past `p` stays lit and marked **in**; the rest dim and read **tail**. The rows do not vanish. The percentages you already had — raw under **Of all words**, re-softmaxed under **What-if: only these** — stay the percentages; top-p only says which of them the draw would still be allowed to pick.
 
-The card is honest about the limit. The API only ever returned these five (plus a landed long-shot, when there is one). A dimmed row is definitely outside the nucleus: the higher-ranked shown mass already covers `p`. A kept row might still sit outside the real full-vocabulary nucleus, because tokens the card does not have could have filled `p` first. The note says so: *Nucleus 0.50 keeps 2 of 5. A kept row might still be outside the real nucleus; a dimmed row is out.*
+The card is honest about the limit. The API only ever returned these five (plus the landed word, when it came from outside them). A dimmed row is definitely outside the nucleus: the higher-ranked shown mass already covers `p`. A kept row might still sit outside the real full-vocabulary nucleus, because tokens the card does not have could have filled `p` first. The note says so: *Nucleus 0.50 keeps 2 of 5. A kept row might still be outside the real nucleus; a dimmed row is out.*
 
 At `1` nothing is cut and the labels stay off, which is why the card looks the way it did before you touched the slider. Top-p still does not earn a Controls chip — it is a secondary slider, like presence penalty — so the card (or the Controls panel) is where you read and move it.
 
@@ -199,9 +199,9 @@ You have now seen all three things that the word *temperature* can be pointing a
 
 If a sentence in your head merges two of these rows, stop and pull them apart. "Turning up the temperature makes the colors hotter" merges rows one and three, and it is false.
 
-### Try it — step 3
+### Try it — exercise 3
 
-One step covers chapters 3 and 4. Do it in this order, because the order is the point:
+One exercise covers chapters 3 and 4. Do it in this order, because the order is the point:
 
 1. **Click a word** in the *strawberry* reply — a yellow or red one is most interesting — to pin its card. Read the **Of all words** rows and the note that they do not sum to 100%.
 2. Switch the card to **What-if: only these**.
@@ -235,7 +235,7 @@ The fork is the draw made visible. Before it, the draw landed the same way three
 
 ### Perplexity
 
-Hover a tab and its tooltip reads something like *Response 2 · picking from ~4 plausible words*. That phrase is the app's plain-language rendering of **[perplexity](glossary.md#perplexity)**: take the mean of the logprobs over every token in the reply, negate it, and exponentiate. The result is, roughly, how many tokens the model was choosing between on an average position. A reply at perplexity 2 was mostly an even split between two words; at 8 it was spread across eight. The dot on each tab is the same measurement, inverted — the mean per-token probability — turned into a color, so you can see at a glance which reply was the surest without opening it.
+Hover a tab and its tooltip reads something like *Response 2 · 28 tokens · picking from ~2 plausible words*. That phrase is the app's plain-language rendering of **[perplexity](glossary.md#perplexity)**: take the mean of the logprobs over every token in the reply, negate it, and exponentiate. The result is, roughly, how many tokens the model was choosing between on an average position. A reply at perplexity 2 was mostly an even split between two words; at 8 it was spread across eight. The dot on each tab is the same measurement, inverted — the mean per-token probability — turned into a color, so you can see at a glance which reply was the surest without opening it.
 
 (A rare sentinel logprob near `-9999` means "unavailable"; the app excludes it from the mean.)
 
@@ -251,9 +251,9 @@ The reason is the fact this whole document turns on. **The next request carries 
 
 ### Calibration, and the chip that is not here
 
-Green-but-wrong would be an easy demo if the model were bad at things. The app used to try: famous myths, classic riddles, judgment calls. `gpt-4o-mini` corrects the myths, solves the riddles at 95–100% confidence, and hedges judgment calls with "this can vary by context" in most replies. That is **[calibration](glossary.md#calibration)** — confidence that tracks correctness — and it has improved faster than any gotcha can keep up with. So there is deliberately no "watch it be confidently wrong" chip. The lessons that survive a better model are the mechanical ones you are walking through: three draws disagreeing, the odds, forgetting, and the tool round trip.
+Green-but-wrong would be an easy demo if the model were bad at things. The app used to try: famous myths, classic riddles, judgment calls. `gpt-4o-mini` corrects the myths, solves the riddles at 95–100% confidence, and hedges judgment calls with "this can vary by context" in most replies. That is **[calibration](glossary.md#calibration)** — confidence that tracks correctness — and it has improved faster than any gotcha can keep up with. So there is deliberately no "watch it be confidently wrong" chip. The lessons that survive a better model are the mechanical ones you are walking through: three draws disagreeing, the odds, forgetting, and — in the next lab — the tool round trip.
 
-### Try it — step 4
+### Try it — exercise 4
 
 On the *strawberry* reply, still on screen:
 
@@ -274,9 +274,9 @@ This chapter is in two beats, around two sends. The first shows you what a reque
 
 ### Beat one: the exact request
 
-Turn streaming off for one send — **Controls → Delivery → Stream the reply** — then send **Write two different metaphors for rain.** and turn streaming back on. (That is step 5, fully; the chapter 7 part of it comes next.) The reply lands whole, and its timing line reads `reply 1.9s` with no `· streamed` — the third shape from chapter 2, for comparison with your first.
+Turn streaming off for one send — **Controls → Delivery → Stream the reply** — then send **Write two different metaphors for rain.** and turn streaming back on. (That is exercise 5, fully; the chapter 7 part of it comes next.) The reply lands whole, and its timing line reads something like `reply 1900 ms` with no `· streamed` — the third shape from chapter 2, for comparison with your first.
 
-Now look below the transcript. A card titled **What each request carried** has been sitting under the conversation since your first reply; with two replies on screen, the third coach mark has just expanded its **Details** for you. At the bottom of the opened card is a button: **View the exact request**. Press it.
+Now look under the newest reply. Below its receipt line — model, time, tokens, cost — is **See the exact request**. Press it. (The card under that, **What each request carried**, is chapter 7's.)
 
 What unfolds is the literal array our server sent to OpenAI for the reply you are reading, one JSON block per message. Read it top to bottom:
 
@@ -299,15 +299,15 @@ Look where the line is. It is above the Ada exchange, not below it. The window i
 
 Send **What is my name?** The moment you do, that question becomes the newest user message, the window is measured from it, and the Ada exchange falls above the line. The request goes out carrying the system prompt and four words. The model answers that it does not know your name — and it is right not to. It never knew it; it had been shown it.
 
-This is **[truncation](glossary.md#truncation)**: cutting the front of the message array before sending. The transcript on your screen keeps every message. Your saved conversation keeps every message. Only the request shrank, and the line and the request come from one function, so the line can never claim a rule the request did not follow. Each step up the **Exchanges replayed** slider adds one earlier exchange back into the window; the system prompt is never counted and never falls off, because the server adds it after the cut.
+This is **[truncation](glossary.md#truncation)**: cutting the front of the message array before sending. The transcript on your screen keeps every message. Your saved conversation keeps every message. Only the request shrank, and the line and the request come from one function, so the line can never claim a rule the request did not follow. Each notch up the **Exchanges replayed** slider adds one earlier exchange back into the window; the system prompt is never counted and never falls off, because the server adds it after the cut.
 
 Glance at the cost card before you turn the switch off. The earlier bars in its chart stayed tall; the newest bar is just the name question. That shrinking bar is where chapter 7 starts. Then **turn Forget older turns off** so the rest of the sitting replays the whole transcript again.
 
-(The empty-screen Ada chip seeds the same fact, and a **Now make it forget** follow-up then flips the switch and asks for you; you typed it so the chips stayed out of chapter 1's way.)
+(The example card **Tell it your name, then make it forget** covers the same ground: it sends a name for you, and a **Now make it forget** chip then flips the switch and asks. You typed it so the cards stayed out of chapter 1's way.)
 
-### Try it — steps 5 and 6
+### Try it — exercises 5 and 6
 
-Step 5: streaming off, send the rain prompt, streaming on; **View the exact request**; read the four blocks. Step 6: the Ada line; **Forget older turns** on; read where the rule sits; **What is my name?**; watch the line move; glance at the chart; the switch off.
+Exercise 5: streaming off, send the rain prompt, streaming on; **See the exact request**; read the four blocks. Exercise 6: the Ada line; **Forget older turns** on; read where the rule sits; **What is my name?**; watch the line move; glance at the chart; the switch off.
 
 ### In this repo
 
@@ -331,7 +331,7 @@ Open **Details**. The chart at the top is the prompt staircase: one horizontal b
 - **new** (dark) — tokens that were not in the previous request: the last reply, and your newest message.
 - **cached** (medium) — tokens that OpenAI served from its **[prompt cache](glossary.md#prompt-cache)**, a provider-side shortcut for a long enough unchanged prefix of a conversation it has seen recently, billed at a discount — half price on `gpt-4o-mini`, a quarter on the 4.1 family. This segment appears only once the conversation is long enough for the cache to engage. Read it carefully: cached is a *discount on resending*, not memory. The tokens were still sent. The model still had to be shown them. You paid less to show it.
 
-The note under the chart says the same thing in two sentences — each bar is one request, and the pale part was already sent before — and the third coach mark says it in one: *Every request re-sends the whole chat. Watch the pale part grow.*
+The note under the chart says the same thing in two sentences — each bar is one request, and the pale part was already sent before — and the third coach mark says it in one: *Every request re-sends the whole chat. Open Details to watch the pale part grow.*
 
 The bar from your name question is short. That is the memory switch from chapter 6 showing up in the bill: forgetting is cheaper, because the pale part is gone.
 
@@ -341,13 +341,13 @@ Below the chart: *Conversation so far N tokens ≈ 1/466 of a cent · a million 
 
 A turn on this model costs a small fraction of a cent, and a rounded `$0.00` would teach nothing, so the app never prints one — it spells fractions out: `≈ 1/167 of a cent`, or `less than 1/10,000 of a cent` at the floor, and `$0.01` for anything close enough to a cent to be called one. *A million chats like this* multiplies the last turn by a million, so the number has a size a person can hold.
 
-### Try it — step 5, the rest
+### Try it — exercise 5, the rest
 
-With the cost card open: read the two numbers; find the pale segment growing from bar 1 to bar 2; open **How is this priced?** and the `▾` under the rain reply. After step 6, come back for the short bar.
+With the cost card open: read the two numbers; find the pale segment growing from bar 1 to bar 2; open **How is this priced?** and the `▾` under the rain reply. After exercise 6, come back for the short bar.
 
 ### In this repo
 
-`buildUsage` and `formatTokenSummary` in `lib/usage.js` build the per-turn `usage` object from the API's `prompt_tokens`, `completion_tokens` and `prompt_tokens_details.cached_tokens`, and print the `N in · M out` line. `formatUserTokenLine` is the user-bubble pair; `usage.tools` is set only when the server attached the weather schema. `rateFor`, `turnCost`, `formatUsd` and `formatScale` in `lib/openaiRates.js` hold the rate card and the fraction-of-a-cent and million-chat formatters. `components/PromptStaircase.js` draws one bar per request and splits it against the previous request's prompt; `CostFooter` and `ConversationExplainer` in `components/ConversationExplainer.js` are the price lines and the teacher copy.
+`buildUsage` and `formatTokenSummary` in `lib/usage.js` build the per-turn `usage` object from the API's `prompt_tokens`, `completion_tokens` and `prompt_tokens_details.cached_tokens`, and print the `N in · M out` line. `formatUserTokenLine` is the user-bubble pair. `rateFor`, `turnCost`, `formatUsd` and `formatScale` in `lib/openaiRates.js` hold the rate card and the fraction-of-a-cent and million-chat formatters. `components/PromptStaircase.js` draws one bar per request and splits it against the previous request's prompt; `CostFooter` and `ConversationExplainer` in `components/ConversationExplainer.js` are the price lines and the teacher copy.
 
 ## 8. What it cannot know
 
@@ -361,13 +361,13 @@ Look under the Denver reply. A pill reads **knowledge ends ~October 2023**, and 
 
 ### When the pill and the note appear
 
-The pill appears on every settled reply that has no tool call and no error, as long as the model that served it has a published cutoff in the app's table. If the server is pointed at a model the app does not know, there is no pill — a guessed date would be a false claim, and the app would rather say nothing. The served model's id comes back with every response, so a dated id like `gpt-4o-mini-2024-07-18` still resolves to the right family.
+The pill appears on every settled reply that has no error, as long as the model that served it has a published cutoff in the app's table. If the server is pointed at a model the app does not know, there is no pill — a guessed date would be a false claim, and the app would rather say nothing. The served model's id comes back with every response, so a dated id like `gpt-4o-mini-2024-07-18` still resolves to the right family.
 
 The long note opens by itself only once per conversation, on the first reply whose prompt actually asked for something recent. The test is a short list of words: `today`, `right now`, `currently`, `current`, `latest`, `this week`, `weather`. Your Denver prompt matched on two of them. Ask what 2 + 2 is and you get the pill and nothing more; the `?` on any pill opens or closes the same note on that reply whenever you want it. The phrase *today's weather included* is itself conditional — it appears only because the prompt said *weather*.
 
-### Try it — step 7
+### Try it — exercise 7
 
-Send the Denver question exactly as written. Read the reply, the pill, and the note. Then look just above the composer: a new chip is waiting, and it is the subject of the next chapter. Do not click it until you have read what it is about to do.
+Send the Denver question exactly as written. Read the reply, the pill, and the note. Then look under the reply, at **Now change something**: a chip is waiting, and it is the subject of the next chapter. Do not click it until you have read where it leads.
 
 ### In this repo
 
@@ -375,90 +375,56 @@ Send the Denver question exactly as written. Read the reply, the pill, and the n
 
 ## 9. A way past the cutoff: tool calls
 
-The model cannot know Denver's weather. Our server can find out. This chapter is about the protocol that connects the two, and it is the reason the sitting was built the way it was: you have now seen every piece that the protocol is made of — tokens, sampling, messages and roles, the context window, usage across requests — and a tool call is nothing but those pieces in a particular order. A **[tool](glossary.md#tool)** — the API calls it a function — is a piece of code our server can run on the model's behalf; the model's part of the bargain is to ask for it in a form the server can read.
+The model cannot know Denver's weather. Our server can find out. Connecting the two is the subject of lab 3, **Tools**, and this chapter is the handoff. You have now seen every piece the handoff is made of — tokens, sampling, messages and roles, the context window, usage across requests — and a tool call is nothing but those pieces in a particular order.
 
 ### The chip
 
-Just above the composer sits **Now give it the tool**. It does two things: it turns on **Controls → Tools → Let it call a weather tool**, and it re-sends your Denver question exactly as you typed it. The two replies — one without the tool, one with — end up next to each other in the transcript, which is the whole lesson.
+Under the Denver reply, **Now change something** holds one chip: **Give it a tool →**. Its note says what it does: *The chip opens the Tools lab, where the model is given a weather tool.* It is a link. It sends nothing and changes no setting, and Generate itself never offers the model a tool.
 
-Before clicking, open Controls and read the **Tools** group. The switch's note: *Off, the model answers from training alone, and its training stopped years ago. On, we offer it one function it can ask for — it still cannot run anything itself.* Below it is the **[tool schema](glossary.md#tool-schema)** — the only description of the tool the model will ever receive. A name: `get_weather`. A description, in English, saying what it returns and when to use it. One parameter, `location`, a string, required, with its own description. *This is the whole briefing,* the panel says, and it is: the model reads this, decides whether your question needs it, and writes the arguments itself.
+### What the Tools lab adds
 
-Notice also that **Delivery → Stream the reply** has greyed out with a note: *Tools are on, so this turn arrives whole. The first request ends in a tool call rather than in words — there is nothing to watch appear.* That is the third invariant of this document: **tools imply the whole-reply path; streaming is off while the switch is on.** The header shows `tool on` and no `streaming off` chip, because the switch itself has not moved — it has been overruled, and the panel says so in place rather than quietly ignoring it.
+A **[tool](glossary.md#tool)** is a program our server is willing to run, described to the model in a few lines. That description is the **[tool schema](glossary.md#tool-schema)**: a name, `get_weather`, a sentence on what it does, and the one thing the model must supply, a location. It is the only documentation the model gets.
 
-### Request one: the model asks
+A **[tool call](glossary.md#tool-call)** is what the model writes when it wants the tool run: the tool's name and its arguments as JSON, produced token by token like any other reply. It runs nothing. The API returns no logprobs for those tokens, so the lab prints them plain rather than pretending to a heatmap it does not have.
 
-Click the chip. After a moment, two cards appear above the new reply, then the reply itself.
+The **[tool result](glossary.md#tool-result)** is what our server got back from the weather service, handed to the model as a message with a fourth role you have not seen yet, `tool`. It is context like any other message: everything the model knows about the weather is that text.
 
-The first card's badge says **the model asked for a tool**. Beside it, `get_weather`, and under it, in plain monospace:
+So one question takes two requests. The first carries the question and the schema, and ends in a tool call. The second repeats the first, adds the tool call and the tool result, and sets **[tool_choice](glossary.md#tool_choice)** to `"none"`, so the model has to answer in words. That cap makes the lab a **[one-round loop](glossary.md#one-round-loop)**: ask once, run once, answer. The model does not decide to stop; our server does not give it the option. If the model asks for more than one lookup in a single reply — **[parallel tool calls](glossary.md#parallel-tool-calls)**, as when a question names two cities — our server runs at most three.
 
-```json
-{
-  "location": "Denver"
-}
-```
+The [Tools page](tools.md) describes the lab's four stages.
 
-The request went out as before — system prompt, conversation, your question — plus a `tools` array beside the messages holding that schema. The user bubble for this send names the schema in the remainder of the addition (`wrappers and the tool schema`); the first Denver send, tools off, does not. The schema is in that billed total even if a sample answers in prose and never calls the function. Instead of a sentence, the model wrote a **[tool call](glossary.md#tool-call)**: a structured message saying *call this function with these arguments*. It emitted the function name and the JSON argument token by token, exactly the way it writes words, sampled from a distribution like anything else. It did not run anything. It cannot. It produced a request.
+### Try it — exercise 8
 
-The card's note says the rest, and it is worth quoting because it includes a deliberate gap: *The API returns no probabilities for these tokens, so there is nothing to shade here.* The argument JSON is sampled text, but the API does not expose logprobs over tool-call arguments, so the card prints it plain rather than pretending to a heatmap it does not have. That absence was measured, not assumed.
-
-One line under the JSON reports which of the three replies asked: *All 3 samples asked for this same call.* Because every request still draws three replies, the server looks for the first one whose message carries a tool call — not necessarily the first reply, since sampling is noisy enough that one draw can ask for the tool while another answers in prose — and reports how many of the three agreed.
-
-### Our server runs it
-
-The second card's badge says **our server called the weather API**, with a status and a duration — `200 · 0.4s`, say — and the **[tool result](glossary.md#tool-result)**: a JSON object with the location, temperature in both scales, conditions, wind, humidity and feels-like, unedited, exactly as it came back from the weather service. The note: *This text goes to the model as a new message — it is everything the model knows about the weather right now.*
-
-In between, the server validated the argument — the location came from a language model, so it is untrusted input until checked: a non-empty string, not absurdly long, no control characters — and made an ordinary HTTP call to a weather provider with a ten-second timeout, using a key that lives in one server file and never appears in an error or a response. If the provider fails — or if the key is not configured at all — the card turns red, the status reads `failed`, and the error text goes to the model unedited in place of the weather. That is not a broken demo; the model answering honestly from an error is the protocol working.
-
-### Request two: the model answers
-
-Now the second request. It is the first request again — same system prompt, same conversation, same `tools` array — plus two new messages appended: the model's own tool-call message, as an `assistant` turn with `tool_calls` and no text, and a message with a fourth role you have not seen yet, `tool`, whose content is the weather JSON. The model reads the result as context, like any other message, and writes the reply you see: Denver's weather, in a sentence, green.
-
-This request carries one more parameter, **[tool_choice](glossary.md#tool_choice)**, set to `"none"`. The schema is still in the prompt, so the two requests differ by exactly the tool call and its result — but the model is forbidden from asking again. That is a deliberate, structural cap — a **[one-round loop](glossary.md#one-round-loop)**, always. The model did not "decide" to stop. The protocol did not give it the option. A system that lets the model call tools repeatedly, deciding each time whether to continue, is a loop this app deliberately does not run; what you are looking at is the single round trip that any such loop is made of.
-
-Open **View the exact request** on the cost card. It now shows the second request's array. Find the `assistant` block with `tool_calls` and the `tool` block after it, both dark — they are this request's new tokens. Find the `tools` block below the messages, labelled with `tool_choice: "none"`. Its note tells you what the first request taught the model: *The tools block is how the model knew a weather function existed — nothing in the system prompt mentions it.*
-
-### What it cost, and how long it lived
-
-The reply's usage line reads differently from every earlier one: `270 + 341 in · 49 out · 2 requests`. Open its `▾` and each request is itemized — *first request, the one that ended in a tool call*, *next request, the same prompt plus the tool call and its result*. In the staircase this turn draws two bars, suffixed **a** and **b**. Bar **b** is measured against bar **a**, so its dark segment is precisely the tool call and its result: the cost of the lookup, in tokens.
-
-And then it is gone. The tool exchange is not replayed. The next request you send carries the model's final sentence about Denver as an ordinary assistant message — the same way every other reply is echoed back — and nothing else from this turn. The weather lived in the context window for exactly one request.
-
-### If the model asks twice
-
-Ask for two cities in one question and the model may emit two tool calls in a single reply — **[parallel tool calls](glossary.md#parallel-tool-calls)**. The server runs each and returns each result as its own `tool` message. It runs at most three; any beyond that get a "skipped" error result, so the model still receives a message for every call it made. The agreement line counts two replies as agreeing even if they listed the cities in a different order.
-
-### Try it — step 8
-
-1. Open Controls; read the Tools group and the greyed-out streaming switch. Close it.
-2. Click **Now give it the tool**.
-3. Read the two cards and the reply in order. Read both card notes.
-4. Open the reply's `▾` usage line. Find the two requests.
-5. In the cost card, find the two bars with letter suffixes, then **View the exact request** and find the `tool_calls` block, the `tool` block, and the `tool_choice: "none"` label.
-6. Note that this reply has no cutoff pill. It did not answer from training.
+1. Click **Give it a tool →**. The Tools lab opens on its four examples.
+2. Pick **Ask with the tool** and press **Ask the model**. The question is the one you just asked in Generate.
+3. Read the four stages in order. In stage 2, find the JSON the model wrote and the label *written by the model, not yet run*. In stage 3, find the address our server called and the data that came back.
+4. Read the receipt line. It counts two model requests and adds their tokens: the usage from chapter 7, twice over.
+5. Open **See the exact request**. In the second request, find the `tool_calls` block, the `"role": "tool"` block after it, and `tool_choice: "none"`.
+6. Click **Generate** in the header. Your conversation is where you left it, and it carries nothing from the Tools lab.
 
 ### In this repo
 
-`WEATHER_TOOLS` and `parseWeatherArguments` in `lib/weatherTool.js` are the schema the model is shown — the same object the panel renders — and the argument check. `getWeather` and `normalizeLocation` in `lib/weather.js` make the call; the key is read there and nowhere else. In `pages/api/chat.js`, round one sends `tools`, the route picks the first choice with `tool_calls`, `MAX_TOOL_CALLS` caps execution, and round two appends the `assistant` tool-call message and one `role: "tool"` message per call before sending `tool_choice: "none"`. `buildUsage` in `lib/usage.js` sums both rounds and keeps them under `usage.rounds`, and sets `usage.tools` so the user bubble can still name the schema after `echoedTools` is dropped; the client sends `tools: true` and skips streaming in `components/ChatInterface.js`; the cards are in `components/Message.js`. `scripts/tool-spike.mjs` is the live check that tools, three replies and logprobs work together, and that logprobs are absent over tool-call arguments.
+`WEATHER_TOOLS` and `parseWeatherArguments` in `lib/weatherTool.js` are the schema the model is shown and the check on the arguments it writes. `getWeather` and `normalizeLocation` in `lib/weather.js` make the lookup. `runChatTurn` in `lib/chatTurn.js` sends request one, picks the first reply that carries `tool_calls`, runs at most `MAX_TOOL_CALLS` of them, and sends request two with the `assistant` tool-call message, one `role: "tool"` message per call, and `tool_choice: "none"`. `buildUsage` in `lib/usage.js` sums both requests and keeps the split under `usage.rounds`. The chip is `TOOLS_LAB_CHIP` in `lib/generateExamples.js`; the lab's screen is `components/ToolsWorkbench.js`. `scripts/tool-spike.mjs` is the live check that tools, three replies and logprobs work together, and that logprobs are absent over tool-call arguments — run by hand, never in CI.
 
 ## 10. What the page keeps
 
 Reload the page.
 
-The conversation is still there: every turn, every color, the three tabs on each reply, the forgotten-line exchange, both tool cards with their JSON. The coach marks did not come back. The cost card still shows the conversation total. This is **[persistence](glossary.md#persistence)**: the app saves the transcript in your browser's `localStorage` as you go, and restores it on load. Nothing was ever stored on the server.
+The conversation is still there: every turn, every color, the three tabs on each reply. The coach marks did not come back. The cost card still shows the conversation total. This is **[persistence](glossary.md#persistence)**: the app saves the transcript in your browser's `localStorage` as you go, and restores it on load. Nothing was ever stored on the server. The run you made in the Tools lab is not saved; only Generate's conversation is.
 
 Three things about what survives are worth knowing; two are windows, easy to confuse with chapter 6's.
 
 **Alternatives are kept for the newest twenty replies.** A reply's candidate cards — the top-5 rows from chapter 4 — are the bulk of what gets saved, and a browser's storage is finite. So only the twenty most recent successful replies keep their alternatives. Older replies keep every token and its logprob, so the heatmap, the underlines, the tab dots and the fork ring all survive, but pin a word on one and the card says so: *This reply is old enough that only the chosen token was kept… Its alternatives are gone.* **Of all words** still works for the landed token, because its logprob was kept. This window counts replies, is cut on a reply boundary, and only ever removes alternatives. The window from chapter 6 counts your messages, is cut on a user-message boundary, and only ever removes messages from the request. Neither touches the other.
 
-**The exact request is kept for the newest turn only.** A stored copy of every request would dwarf the transcript, so on your next successful send, the previous turn's `echoedMessages` and its `tools` block are dropped. The disclosure always describes the latest request; the staircase and each reply's usage line remain as the record of the earlier ones.
+**The exact request is kept for the newest turn only.** A stored copy of every request would dwarf the transcript, so on your next successful send, the previous turn's `echoedMessages` are dropped. The disclosure always describes the latest request; the staircase and each reply's usage line remain as the record of the earlier ones.
 
-**The controls are not saved.** After the reload, Controls is back at its defaults: temperature `1.0`, streaming on, memory off, tools off. The `tool on` chip is gone. If you send now, the request goes out with no tools array, and the conversation — including the tool turn, as a single assistant sentence — is replayed in full.
+**The controls are not saved.** After the reload, Controls is back at its defaults: temperature `1.0`, streaming on, memory off. If you send now, the conversation is replayed in full.
 
 Two smaller protections. A reload in the middle of a streaming reply does not leave a half-finished reply that looks finished: the interrupted turn is healed into an aborted note, kept on screen, never resent. And **Reset** takes two clicks — the button arms into `Reset?` and disarms itself after three seconds — because a stray tap should not cost you the transcript you were reading.
 
-### Try it — step 9
+### Try it — exercise 9
 
-Reload. Confirm the transcript, the tool cards, and the absent coach marks. Pin a word on the *strawberry* reply: the card still has its rows, because this conversation is well inside the twenty-reply window. Open **Controls** and read the defaults. Press **Reset** once and watch it ask; let it disarm.
+Reload. Confirm the transcript and the absent coach marks. Pin a word on the *strawberry* reply: the card still has its rows, because this conversation is well inside the twenty-reply window. Open **Controls** and read the defaults. Press **Reset** once and watch it ask; let it disarm.
 
 ### In this repo
 
@@ -466,4 +432,4 @@ Reload. Confirm the transcript, the tool cards, and the absent coach marks. Pin 
 
 ---
 
-That is the whole path: a word becomes tokens, each token is a draw from a distribution you can inspect and reshape, three draws disagree, every turn replays everything before it at a price, the model's knowledge stops at a date, and a tool call is the model writing a request in tokens for someone else to run — once — and reading the answer as more tokens. Every term along the way is collected in the [glossary](glossary.md).
+That is the whole path: a word becomes tokens, each token is a draw from a distribution you can inspect and reshape, three draws disagree, every turn replays everything before it at a price, the model's knowledge stops at a date, and the way past that date is a tool call: the model writing a request in tokens for our server to run, then reading the answer as more tokens. That is where [Tools](tools.md) picks up. Every term along the way is collected in the [glossary](glossary.md).
