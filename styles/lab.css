@@ -186,6 +186,11 @@
   cursor: not-allowed;
 }
 
+/* A lab's own chip in the crumb row (Agent's Tools) keeps a 36px target. */
+.lab-crumb .agent-tools-chip {
+  min-height: 36px;
+}
+
 .lab-crumb-position {
   margin-left: auto;
   font-size: var(--fs-sm);

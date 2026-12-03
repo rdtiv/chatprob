@@ -27,12 +27,24 @@ export function useSheetMode() {
   return isSheet;
 }
 
+// The top edge of everything docked under the transcript: the "Now change
+// something" strip when it is showing, otherwise the composer.
+function dockedTop(fallback) {
+  const strip = document.querySelector('.chat-container > .lab-change');
+  const form = document.querySelector('.message-form');
+  const edge = strip?.getClientRects().length ? strip : form;
+  return edge ? edge.getBoundingClientRect().top : fallback;
+}
+
 function observeSurfaceEdges(apply) {
   apply();
   const vv = window.visualViewport;
   const form = document.querySelector('.message-form');
+  // The transcript resizes when the strip above the composer comes or goes.
+  const transcript = document.querySelector('.messages-container');
   const observer = typeof ResizeObserver !== 'undefined' && form ? new ResizeObserver(apply) : null;
   observer?.observe(form);
+  if (transcript) observer?.observe(transcript);
   window.addEventListener('resize', apply);
   vv?.addEventListener('resize', apply);
   vv?.addEventListener('scroll', apply);
@@ -116,9 +128,7 @@ export function useAnchoredSurface({ ref, isSheet, anchor, remeasureKey }) {
       const vvTop = vv ? vv.offsetTop : 0;
       const vvHeight = vv ? vv.height : window.innerHeight;
       const viewportBottom = vvTop + vvHeight;
-      const form = document.querySelector('.message-form');
-      const formTop = form ? form.getBoundingClientRect().top : viewportBottom;
-      const dockTop = Math.min(formTop, viewportBottom) - 8;
+      const dockTop = Math.min(dockedTop(viewportBottom), viewportBottom) - 8;
       card.style.bottom = `${window.innerHeight - dockTop}px`;
       card.style.maxHeight = `${Math.min(dockTop - vvTop - 12, Math.max(160, Math.round(vvHeight * 0.7)))}px`;
     };

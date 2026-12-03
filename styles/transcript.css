@@ -56,6 +56,29 @@
   scrollbar-gutter: stable;
 }
 
+/* On a phone the strip must not take the transcript's room: tighter chips so
+   a pair shares one row, and the pointer line (it names a Control the phone
+   header does not spell out) is dropped. */
+@media (max-width: 480px) {
+  .chat-container > .lab-change {
+    gap: 6px;
+    padding-top: 8px;
+  }
+
+  .chat-container > .lab-change .lab-change-chips {
+    gap: 6px;
+  }
+
+  .chat-container > .lab-change .lab-chip {
+    padding: 6px 12px;
+    font-size: var(--fs-xs);
+  }
+
+  .chat-container > .lab-change .lab-change-note {
+    display: none;
+  }
+}
+
 /* --- Messages ------------------------------------------------------------ */
 
 .message {
