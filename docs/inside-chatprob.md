@@ -235,7 +235,7 @@ The fork is the draw made visible. Before it, the draw landed the same way three
 
 ### Perplexity
 
-Hover a tab and its tooltip reads something like *Response 2 · picking from ~4 plausible words*. That phrase is the app's plain-language rendering of **[perplexity](glossary.md#perplexity)**: take the mean of the logprobs over every token in the reply, negate it, and exponentiate. The result is, roughly, how many tokens the model was choosing between on an average position. A reply at perplexity 2 was mostly coin-flips between two words; at 8 it was spread across eight. The dot on each tab is the same measurement, inverted — the mean per-token probability — turned into a color, so you can see at a glance which reply was the surest without opening it.
+Hover a tab and its tooltip reads something like *Response 2 · picking from ~4 plausible words*. That phrase is the app's plain-language rendering of **[perplexity](glossary.md#perplexity)**: take the mean of the logprobs over every token in the reply, negate it, and exponentiate. The result is, roughly, how many tokens the model was choosing between on an average position. A reply at perplexity 2 was mostly an even split between two words; at 8 it was spread across eight. The dot on each tab is the same measurement, inverted — the mean per-token probability — turned into a color, so you can see at a glance which reply was the surest without opening it.
 
 (A rare sentinel logprob near `-9999` means "unavailable"; the app excludes it from the mean.)
 
