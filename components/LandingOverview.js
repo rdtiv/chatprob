@@ -11,12 +11,7 @@ import {
   labStep,
 } from '../lib/coachCopy';
 import Catch from './lab/Catch';
-
-// A plain left click switches labs in place; anything else (new tab, middle
-// click, a keyboard modifier) is left to the link's real address.
-function isPlainClick(event) {
-  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-}
+import { isPlainClick } from '../lib/plainClick';
 
 function LabCard({ lab, index, headingLevel, onSelectMode }) {
   const Heading = headingLevel;

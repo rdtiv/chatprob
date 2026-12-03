@@ -136,11 +136,13 @@ export default async function handler(req, res) {
             usage: buildUsage([usage], servedModel || process.env.OPENAI_MODEL || 'gpt-4o-mini', samplingSnapshot),
           });
         }
-        return res.end();
+        res.end();
+        return;
       } catch (error) {
         console.error('Error calling OpenAI API:', error);
         send({ type: 'error', message: 'Error communicating with OpenAI' });
-        return res.end();
+        res.end();
+        return;
       }
     }
 
@@ -183,15 +185,18 @@ export default async function handler(req, res) {
       if (!started) throw error;
       console.error('Error calling OpenAI API:', error);
       send({ type: 'error', message: 'Error communicating with OpenAI' });
-      return res.end();
+      res.end();
+      return;
     }
 
     if (outcome.aborted) {
-      return res.end();
+      res.end();
+      return;
     }
     if (wantsStages) {
       send(outcome.ok ? { type: 'done', ...outcome.payload } : { type: 'error', message: outcome.error });
-      return res.end();
+      res.end();
+      return;
     }
     if (!outcome.ok) {
       return res.status(outcome.status).json({ error: outcome.error });
@@ -200,7 +205,8 @@ export default async function handler(req, res) {
   } catch (error) {
     console.error('Error calling OpenAI API:', error);
     if (res.headersSent) {
-      return res.end();
+      res.end();
+      return;
     }
     return res.status(500).json({ error: 'Error communicating with OpenAI' });
   }

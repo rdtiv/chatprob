@@ -33,8 +33,13 @@ import {
   lookupBadge,
   lookupCaption,
   lookupDurationMs,
-  lookupNote,
+  lookupNotes,
   lookupStatus,
+  answeringCaption,
+  plainRunError,
+  shownExample,
+  REQUEST_1_LABEL,
+  REQUEST_2_LABEL,
   modelAsked,
   replyMessage,
   runReceipt,
@@ -127,7 +132,10 @@ const ToolsWorkbench = forwardRef(function ToolsWorkbench({ hidden = false, onDi
   }, []);
 
   const example = exampleId ? getToolsExample(exampleId) : null;
-  const exampleIndex = example ? TOOLS_EXAMPLES.findIndex((item) => item.id === example.id) : null;
+  // The heading follows what is on screen: after "Give it the tool" on the
+  // first example the reader is looking at the second one.
+  const shown = shownExample(example, tool);
+  const exampleIndex = shown ? TOOLS_EXAMPLES.findIndex((item) => item.id === shown.id) : null;
   const loading = run?.status === 'running';
 
   const reset = useCallback(() => {
@@ -181,7 +189,10 @@ const ToolsWorkbench = forwardRef(function ToolsWorkbench({ hidden = false, onDi
       question: sending,
       tool: withTool,
       // Only an unedited question is still the example's own.
-      exampleId: sending === example.question && withTool === example.tool ? example.id : null,
+      exampleId: (() => {
+        const own = shownExample(example, withTool);
+        return sending === own.question && withTool === own.tool ? own.id : null;
+      })(),
     }));
 
     try {
@@ -198,7 +209,7 @@ const ToolsWorkbench = forwardRef(function ToolsWorkbench({ hidden = false, onDi
       if (!current()) return;
       if (!response.ok || !response.body) {
         const data = await response.json().catch(() => ({}));
-        update((value) => failRun(value, data.error || 'The request failed. Try again.'));
+        update((value) => failRun(value, plainRunError(data.error) || 'The request failed. Try again.'));
         return;
       }
       await readCodeStream(response.body, (event) => {
@@ -265,7 +276,7 @@ const ToolsWorkbench = forwardRef(function ToolsWorkbench({ hidden = false, onDi
         <div className="decision-expand" key={example.id} data-follow-end={run && !loading ? '' : undefined}>
           <LabIntro labId="tools" compact />
           <LabCrumb onBack={reset} index={exampleIndex} total={TOOLS_EXAMPLES.length} />
-          <ExampleHead title={example.title} blurb={example.blurb} />
+          <ExampleHead title={shown.title} blurb={shown.blurb} />
 
           <section className="decision-card tools-ask" aria-label="Your question">
             <header className="decision-card-head">
@@ -380,7 +391,7 @@ const ToolsWorkbench = forwardRef(function ToolsWorkbench({ hidden = false, onDi
                         badge={lookupBadge(result)}
                         status={lookupStatus(result)}
                         request={result.request ?? null}
-                        note={index === 0 ? lookupNote(result) : null}
+                        note={lookupNotes(run.toolResults)[index]}
                       />
                     ))}
                   </div>
@@ -395,7 +406,7 @@ const ToolsWorkbench = forwardRef(function ToolsWorkbench({ hidden = false, onDi
               {stages.answers === 'active' && (
                 <Stage number={4} id="answers" state="active">
                   <p className="code-running">
-                    {asked ? 'The model is reading the data and writing its reply…' : 'The model is writing its reply…'}
+                    {answeringCaption(run)}
                   </p>
                 </Stage>
               )}
@@ -447,7 +458,7 @@ const ToolsWorkbench = forwardRef(function ToolsWorkbench({ hidden = false, onDi
                     <div className="lab-exact-block" key={index}>
                       {requests.length > 1 && (
                         <p className="lab-exact-role">
-                          {index === 0 ? 'Request 1: the question and the tool description' : 'Request 2: the same, plus the model’s request and the data'}
+                          {index === 0 ? REQUEST_1_LABEL : REQUEST_2_LABEL}
                         </p>
                       )}
                       <pre className="request-echo-message is-new">{JSON.stringify(body, null, 2)}</pre>
@@ -458,14 +469,16 @@ const ToolsWorkbench = forwardRef(function ToolsWorkbench({ hidden = false, onDi
             </div>
           )}
 
-          {run && !loading && (
+          {/* A failed run has nothing to change one thing about: "Ask again"
+              is the way on. Chips re-ask, so they need a question too. */}
+          {run && !loading && run.status !== 'error' && (
             <ChangeSomething
               chips={toolsChanges({ question: run.question, tool: run.tool }).map((change) => ({
                 id: change.id,
                 label: change.label,
                 onClick: () => applyChange(change),
               }))}
-              disabled={loading}
+              disabled={loading || !question.trim()}
               note={edited
                 ? 'Each chip changes one thing about the last question you asked, and asks again.'
                 : 'Each chip changes one thing and asks again. Or edit the question above.'}

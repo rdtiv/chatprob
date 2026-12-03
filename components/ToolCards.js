@@ -1,4 +1,5 @@
 import { formatDurationMs } from '../lib/replyTiming';
+import { lookupBadge, lookupDurationMs, lookupNotes, lookupStatus, savedCallNote } from '../lib/toolsLab';
 
 // The two cards of a tool round trip: the request the model wrote, and what
 // our server got back when it ran it. Generate's saved conversations and the
@@ -19,9 +20,6 @@ export function formatToolArguments(raw) {
 
 export const CALL_BADGE = 'the model asked for a tool';
 export const RESULT_BADGE = 'our server called the weather API';
-export const CALL_NOTE = 'It did not run anything. It wrote this request — a function name and a JSON argument — one token at a time, the same way it writes words. Our server read it and made the API call. The API returns no probabilities for these tokens, so there is nothing to shade here.';
-export const RESULT_OK_NOTE = 'Unedited, exactly as it came back. This text goes to the model as a new message — it is everything the model knows about the weather right now.';
-export const RESULT_FAILED_NOTE = 'The call failed. We hand the model the error, unedited, and let it answer from that.';
 
 function samplesLine(samples, callCount) {
   if (!(samples?.total > 1)) return null;
@@ -69,9 +67,12 @@ export function ToolResultCard({ result, badge = RESULT_BADGE, status = null, re
 }
 
 // A whole round trip in one block, as a saved Generate conversation shows it:
-// each request the model wrote, followed by what came back for it.
+// each request the model wrote, followed by what came back for it. The words
+// on each card come from what the save holds (lib/toolsLab.js): a lookup our
+// server never made is not shown as an API call, and has no time to report.
 export default function ToolRound({ calls, results }) {
   if (!Array.isArray(calls) || calls.length === 0) return null;
+  const notes = lookupNotes(results);
   return (
     <div className="tool-round">
       {calls.map((call, i) => {
@@ -81,12 +82,15 @@ export default function ToolRound({ calls, results }) {
             <ToolCallCard
               call={call}
               samples={i === 0 ? samplesLine(call.samples, calls.length) : null}
-              note={i === 0 ? CALL_NOTE : null}
+              note={i === 0 ? savedCallNote(results) : null}
             />
             {result && (
               <ToolResultCard
-                result={result}
-                note={i === 0 ? (result.ok ? RESULT_OK_NOTE : RESULT_FAILED_NOTE) : null}
+                result={{ ...result, durationMs: lookupDurationMs(result) }}
+                badge={lookupBadge(result)}
+                status={lookupStatus(result)}
+                request={result.request ?? null}
+                note={notes[i]}
               />
             )}
           </div>

@@ -1233,7 +1233,12 @@ export default function ChatInterface() {
         </div>
         {mode === 'llm' && !isLoading && (
           <ChangeSomething
-            chips={changeChips.map((chip) => ({ id: chip.id, label: chip.label, link: Boolean(chip.lab), onClick: () => applyChange(chip) }))}
+            chips={changeChips.map((chip) => ({
+              id: chip.id,
+              label: chip.label,
+              href: chip.lab ? `/?mode=${queryForMode(chip.lab)}` : null,
+              onClick: () => applyChange(chip),
+            }))}
             note={generateChangeNote(activeExample, changeChips)}
           />
         )}
