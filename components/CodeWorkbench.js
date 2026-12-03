@@ -18,6 +18,7 @@ import { STAGE_TITLES } from '../lib/codeFlow';
 import { applyCodeEvent, readCodeStream, visibleTypeScript } from '../lib/codeStream';
 import { formatElapsed } from '../lib/decisionPlayground';
 import { formatUsd, rateFor, turnCost } from '../lib/openaiRates';
+import { plainRunError } from '../lib/toolsLab';
 import { formatTokenSummary } from '../lib/usage';
 import CodeAnswerBox from './CodeAnswerBox';
 import CodeFence from './CodeFence';
@@ -251,12 +252,47 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
   }, [followReveal]);
 
   const [allowStart] = useState(() => createStartGuard());
+  const focusWasInAskRef = useRef(false);
+  const prevLoadingRef = useRef(false);
+
+  // When the first Analyze run starts, `askSection` moves below the live turn
+  // and unmounts the focused submit button; when any run ends, clearing the
+  // draft disables the submit button. In both cases, recover focus only if it
+  // actually dropped to document.body after a submission from inside the form.
+  useEffect(() => {
+    const wasLoading = prevLoadingRef.current;
+    prevLoadingRef.current = loading;
+    if (!focusWasInAskRef.current) return;
+    const active = document.activeElement;
+    const dropped = !active || active === document.body || Boolean(active.matches?.(':disabled'));
+    if (!wasLoading && loading) {
+      if (dropped) {
+        const turns = rootRef.current?.querySelectorAll('.code-turn');
+        const liveTurn = turns?.[turns.length - 1];
+        if (liveTurn) {
+          if (!liveTurn.hasAttribute('tabindex')) {
+            liveTurn.setAttribute('tabindex', '-1');
+            liveTurn.addEventListener('blur', () => liveTurn.removeAttribute('tabindex'), { once: true });
+          }
+          liveTurn.focus({ preventScroll: true });
+        }
+      }
+    } else if (wasLoading && !loading) {
+      focusWasInAskRef.current = false;
+      const hasSelection = Boolean(window.getSelection?.()?.toString());
+      if (dropped && !hasSelection) {
+        askInputRef.current?.focus({ preventScroll: true });
+      }
+    }
+  }, [loading, session.turns.length]);
+
   const ask = async (overrideMessage = null) => {
     if (!dataset) return;
     const raw = typeof overrideMessage === 'string' ? overrideMessage : draft;
     const message = raw.trim();
     if (!message || loading || atLimit) return;
     if (!allowStart()) return;
+    focusWasInAskRef.current = Boolean(askSectionRef.current?.contains(document.activeElement));
     if (session.turns.length) {
       const follow = noteFollowUp(session, dataset.id);
       if (!follow.ok) {
@@ -311,7 +347,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
       if (requestId !== requestRef.current) return;
       if (!response.ok || !response.body) {
         const data = await response.json().catch(() => ({}));
-        const msg = data.error || 'The model did not answer. Try again.';
+        const msg = plainRunError(data.error || 'The model did not answer. Try again.');
         setSession(markRunFailed({
           ...started.session,
           turns: started.session.turns,
@@ -322,16 +358,19 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
       }
       await readCodeStream(response.body, (event) => {
         if (requestId !== requestRef.current) return;
-        if (event.type === 'done' || event.type === 'error') sawTerminal = true;
+        const normalized = event.type === 'error'
+          ? { ...event, message: plainRunError(event.message || 'The model did not answer. Try again.') }
+          : event;
+        if (normalized.type === 'done' || normalized.type === 'error') sawTerminal = true;
         setSession((current) => {
           if (current.phase !== 'dataset') return current;
           const turns = current.turns.slice();
           const last = turns[turns.length - 1];
           if (!last) return current;
-          turns[turns.length - 1] = applyCodeEvent(last, event);
+          turns[turns.length - 1] = applyCodeEvent(last, normalized);
           let status = current.status;
-          if (event.type === 'done') status = 'ready';
-          if (event.type === 'error') status = 'error';
+          if (normalized.type === 'done') status = 'ready';
+          if (normalized.type === 'error') status = 'error';
           return { ...current, status, turns };
         });
       }, started.controller.signal);
@@ -421,8 +460,11 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
             value={draft}
             placeholder={hasSettledTurn ? 'Ask for a different filter, measure, or comparison…' : undefined}
             maxLength={2000}
-            disabled={loading}
-            onChange={(event) => setDraft(event.target.value)}
+            readOnly={loading}
+            aria-disabled={loading || undefined}
+            onChange={(event) => {
+              if (!loading) setDraft(event.target.value);
+            }}
             onKeyDown={(event) => {
               if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
                 event.preventDefault();
@@ -576,7 +618,15 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
               <article className="code-turn" key={`${turn.user}-${index}`} data-follow-anchor="" data-follow-edge="">
                 <div className="code-ask-head">
                   <h3 className="code-ask-label">You asked</h3>
-                  {!turn.live && !loading && !atLimit && (
+                  {turn.live && loading ? (
+                    <button
+                      type="button"
+                      className="lab-run-button is-stop code-stop-inline"
+                      onClick={stop}
+                    >
+                      Stop
+                    </button>
+                  ) : (!turn.live && !loading && !atLimit && (
                     <button
                       type="button"
                       className="code-reask-btn"
@@ -584,7 +634,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
                     >
                       Edit and ask again
                     </button>
-                  )}
+                  ))}
                 </div>
                 <p className="code-question">{turn.user}</p>
 

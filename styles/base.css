@@ -191,20 +191,42 @@ kbd {
     transform var(--dur-1) var(--ease);
 }
 
-.lab-run-button:hover:not(:disabled),
+.lab-run-button:hover:not(:disabled):not([aria-disabled='true']),
 .home-start:hover:not(:disabled) {
   background: var(--accent-hover);
 }
 
-.lab-run-button:active:not(:disabled),
+.lab-run-button:active:not(:disabled):not([aria-disabled='true']),
 .home-start:active:not(:disabled) {
   transform: translateY(1px);
 }
 
 .lab-run-button:disabled,
+.lab-run-button[aria-disabled='true'],
 .home-start:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.lab-run-button.is-busy {
+  cursor: progress;
+}
+
+/* Programmatically focused panels, home view, turns, and docks (tabindex="-1")
+   keep keyboard flow in place without drawing a box around the whole container. */
+[role='tabpanel'][tabindex='-1']:focus,
+.home-view[tabindex='-1']:focus,
+.new-below-dock[tabindex='-1']:focus,
+.code-turn[tabindex='-1']:focus,
+[data-follow-edge][tabindex='-1']:focus,
+[data-follow-anchor][tabindex='-1']:focus,
+.messages-container[tabindex='-1']:focus,
+.call-workbench[tabindex='-1']:focus,
+.tools-workbench[tabindex='-1']:focus,
+.decision-workbench[tabindex='-1']:focus,
+.code-workbench[tabindex='-1']:focus,
+.agent-workbench[tabindex='-1']:focus {
+  outline: none;
 }
 
 /* Secondary: surface, hairline, pill. */

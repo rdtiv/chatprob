@@ -44,91 +44,99 @@ body {
   --dur-1: 120ms;
   --dur-2: 180ms;
 
-  /* --- Colour: warm paper --------------------------------------------- */
-  --paper: #F5F3EC;
-  --surface: #FDFCF9;
-  --wash: #EEEBE1;
-  --ink: #1F1E1B;
-  --ink-2: #55524A;
-  --ink-3: #6F6B61;
-  --line: #E4E0D4;
-  --line-2: #D6D1C2;
+  /* --- Colour: editorial paper, cobalt, and warm amber ---------------- */
+  --paper: #F6F6F2;
+  --surface: #FFFFFF;
+  --wash: #ECEEEB;
+  --ink: #161C29;
+  --ink-2: #4E5668;
+  --ink-3: #5B6375;
+  --line: #DFE1E6;
+  --line-2: #C9CDD6;
 
-  /* One accent. --accent is the fill (white text passes on it in both
-     schemes); --accent-text is the same hue tuned to pass AA as text on
-     paper, surface, wash and accent-soft. */
-  --accent: #B4532E;
-  --accent-hover: #9F4726;
-  --accent-text: #A34826;
-  --accent-soft: #F3E4DA;
-  --accent-line: #E3C6B5;
-  --accent-rgb: 180, 83, 46;
+  /* Primary accent (editorial cobalt). --accent is the fill (white text
+     passes AA on it in both schemes); --accent-text is tuned to pass AA as
+     text on paper, surface, wash, and accent-soft. */
+  --accent: #2454A6;
+  --accent-hover: #1B4184;
+  --accent-text: #1E4994;
+  --accent-soft: #E7EFFB;
+  --accent-line: #C0D4F4;
+  --accent-rgb: 36, 84, 166;
   --on-accent: #FFFFFF;
-  --on-accent-fill: rgba(31, 30, 27, 0.2); /* a bar drawn on the accent: darker, so white text still passes */
-  --accent-control: #B4532E; /* accent-color for native sliders */
-  --focus: #B4532E;
+  --on-accent-fill: rgba(22, 28, 41, 0.2); /* a bar drawn on the accent: darker, so white text still passes */
+  --accent-control: #2454A6; /* accent-color for native sliders */
+  --focus: #2454A6;
+
+  /* Secondary accent (warm amber): catches, brand counterpoint, and warm
+     callouts. Keeps its own lane apart from cobalt actions and the heatmap. */
+  --accent-2: #C4731B;
+  --accent-2-text: #8D4F0E;
+  --accent-2-soft: #FAF0E1;
+  --accent-2-line: #E8CCA3;
+  --accent-2-rgb: 196, 115, 27;
 
   /* Neutral tints built from ink, for bars, tracks and hover washes. */
-  --ink-rgb: 31, 30, 27;
-  --ink-tint: rgba(31, 30, 27, 0.09);
-  --underline-soft: rgba(31, 30, 27, 0.45);
-  --underline-strong: rgba(31, 30, 27, 0.72);
+  --ink-rgb: 22, 28, 41;
+  --ink-tint: rgba(22, 28, 41, 0.09);
+  --underline-soft: rgba(22, 28, 41, 0.45);
+  --underline-strong: rgba(22, 28, 41, 0.72);
 
-  /* Text on an ink-filled surface (active tab, coach marks). */
-  --on-ink: #F5F3EC;
-  --on-ink-muted: #C9C4B6;
+  /* Text on an ink-filled surface (active tab, primary controls). */
+  --on-ink: #F6F6F2;
+  --on-ink-muted: #B8C0D0;
 
   /* Status: distinguishable, muted, never louder than the heatmap. */
-  --warn: #7A5510;
-  --warn-soft: #F5ECD6;
-  --warn-line: #DDC690;
-  --warn-rgb: 190, 150, 60;
-  --danger: #9A2F27;
-  --danger-soft: #F7E4DF;
-  --danger-line: #E3B7AE;
-  --ok: #3D6A45;
-  --ok-soft: #E4EDDD;
-  --ok-line: #BCD0B4;
+  --warn: #8D4F0E;
+  --warn-soft: #FAF0E1;
+  --warn-line: #E8CCA3;
+  --warn-rgb: 196, 115, 27;
+  --danger: #A62E2A;
+  --danger-soft: #FBE6E4;
+  --danger-line: #E8B8B4;
+  --ok: #2D6A43;
+  --ok-soft: #E3F0E7;
+  --ok-line: #B5D6BF;
 
-  /* Request-size staircase: one hue, three weights. */
-  --stair-new: #B4532E;
-  --stair-cached: #D39A80;
-  --stair-replayed: #EFD9CC;
-  --stair-edge: rgba(180, 83, 46, 0.28);
-  --echo-new: rgba(180, 83, 46, 0.24);
-  --echo-replayed: rgba(180, 83, 46, 0.09);
+  /* Request-size staircase: cobalt hue, three weights. */
+  --stair-new: #2454A6;
+  --stair-cached: #7B9ED9;
+  --stair-replayed: #D6E3F8;
+  --stair-edge: rgba(36, 84, 166, 0.28);
+  --echo-new: rgba(36, 84, 166, 0.22);
+  --echo-replayed: rgba(36, 84, 166, 0.08);
 
   /* Heatmap. Per-token fill alpha = --conf-a × --heat-gain + --heat-lift ×
      --conf-on (--conf-on is 1 only on tokens with a measured probability).
      The stops and thresholds live in lib/completionStats.js; only the gain is
-     tuned here so the fills sit on warm paper without shouting. */
+     tuned here so the fills sit on paper without shouting. */
   --heat-gain: 0.92;
   --heat-lift: 0;
   --legend-high: rgba(34, 197, 94, 0.5);
   --legend-mid: rgba(234, 179, 8, 0.5);
   --legend-low: rgba(139, 0, 0, 0.42);
 
-  /* Code. Warm, low saturation, readable on --surface. */
-  --ts-keyword: #8A3F22;
-  --ts-string: #5F6B2A;
-  --ts-comment: #6F6B61;
-  --ts-function: #3F5F7A;
-  --ts-number: #7A5510;
-  --ts-type: #4C6660;
-  --ts-punct: #6F6B61;
+  /* Code. Crisp editorial, readable on --surface. */
+  --ts-keyword: #1E4994;
+  --ts-string: #2F6B48;
+  --ts-comment: #5B6375;
+  --ts-function: #8D4F0E;
+  --ts-number: #7A4E14;
+  --ts-type: #2B6572;
+  --ts-punct: #5B6375;
 
   /* Elevation: popovers only. Cards sit flat on the page. */
-  --shadow-pop: 0 1px 2px rgba(31, 30, 27, 0.06), 0 12px 32px rgba(31, 30, 27, 0.12);
-  --shadow-card-hover: 0 1px 2px rgba(31, 30, 27, 0.04), 0 6px 20px rgba(31, 30, 27, 0.06);
+  --shadow-pop: 0 1px 2px rgba(22, 28, 41, 0.07), 0 12px 32px rgba(22, 28, 41, 0.13);
+  --shadow-card-hover: 0 1px 2px rgba(22, 28, 41, 0.04), 0 6px 20px rgba(22, 28, 41, 0.07);
   --scrim-edge: #000; /* opaque stop for mask gradients */
 
-  --switch-track: #D6D1C2;
-  --switch-rim: #8E897D;
-  --switch-thumb: #FDFCF9;
-  --sheet-grabber: #D6D1C2;
+  --switch-track: #C9CDD6;
+  --switch-rim: #7B8396;
+  --switch-thumb: #FFFFFF;
+  --sheet-grabber: #C9CDD6;
 
-  --selection: rgba(180, 83, 46, 0.2);
-  --scrollbar: #D6D1C2;
+  --selection: rgba(36, 84, 166, 0.18);
+  --scrollbar: #C9CDD6;
 
   --safe-area-inset-top: env(safe-area-inset-top);
 }
@@ -141,49 +149,55 @@ body {
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #1B1A17;
-    --surface: #242320;
-    --wash: #2E2C28;
-    --ink: #ECE9E0;
-    --ink-2: #C4C0B4;
-    --ink-3: #A29E92;
-    --line: #35332E;
-    --line-2: #4A473F;
+    --paper: #131720;
+    --surface: #1B212E;
+    --wash: #242C3D;
+    --ink: #ECEFF5;
+    --ink-2: #B8C1D4;
+    --ink-3: #95A0B6;
+    --line: #2B3447;
+    --line-2: #3C4760;
 
-    --accent: #B4532E;
-    --accent-hover: #A54A28;
-    --accent-text: #E08A63;
-    --accent-soft: #3B2A21;
-    --accent-line: #6A4636;
-    --accent-rgb: 224, 138, 99;
-    --accent-control: #E08A63; /* light enough that the native track stays dark */
-    --focus: #E08A63;
+    --accent: #2E63C4;
+    --accent-hover: #2555AD;
+    --accent-text: #8BB4FA;
+    --accent-soft: #1C2B47;
+    --accent-line: #344F80;
+    --accent-rgb: 139, 180, 250;
+    --accent-control: #8BB4FA; /* light enough that the native track stays dark */
+    --focus: #8BB4FA;
 
-    --ink-rgb: 236, 233, 224;
-    --ink-tint: rgba(236, 233, 224, 0.10);
-    --underline-soft: rgba(236, 233, 224, 0.45);
-    --underline-strong: rgba(236, 233, 224, 0.75);
+    --accent-2: #EBB05E;
+    --accent-2-text: #EBB05E;
+    --accent-2-soft: #332717;
+    --accent-2-line: #664D28;
+    --accent-2-rgb: 235, 176, 94;
 
-    --on-ink: #1B1A17;
-    --on-ink-muted: #55524A;
+    --ink-rgb: 236, 239, 245;
+    --ink-tint: rgba(236, 239, 245, 0.10);
+    --underline-soft: rgba(236, 239, 245, 0.45);
+    --underline-strong: rgba(236, 239, 245, 0.75);
 
-    --warn: #DDB56A;
-    --warn-soft: #322A18;
-    --warn-line: #6B5526;
-    --warn-rgb: 221, 181, 106;
-    --danger: #EE9A8F;
-    --danger-soft: #3A211E;
-    --danger-line: #74403A;
-    --ok: #9CC3A0;
-    --ok-soft: #232E24;
-    --ok-line: #40573F;
+    --on-ink: #131720;
+    --on-ink-muted: #4E5668;
 
-    --stair-new: #E08A63;
-    --stair-cached: #9A5A3F;
-    --stair-replayed: #4A3328;
-    --stair-edge: rgba(224, 138, 99, 0.3);
-    --echo-new: rgba(224, 138, 99, 0.3);
-    --echo-replayed: rgba(224, 138, 99, 0.1);
+    --warn: #EBB05E;
+    --warn-soft: #332717;
+    --warn-line: #664D28;
+    --warn-rgb: 235, 176, 94;
+    --danger: #F29B95;
+    --danger-soft: #3A1F21;
+    --danger-line: #7A3E42;
+    --ok: #94CC9E;
+    --ok-soft: #1C2D23;
+    --ok-line: #3A5E46;
+
+    --stair-new: #8BB4FA;
+    --stair-cached: #4D73B8;
+    --stair-replayed: #223252;
+    --stair-edge: rgba(139, 180, 250, 0.32);
+    --echo-new: rgba(139, 180, 250, 0.28);
+    --echo-replayed: rgba(139, 180, 250, 0.10);
 
     /* Dark fills read as paint at the light band. Narrow it so the text sits
        on a tint, and lift the long-shot end so the red stop stays visible. */
@@ -191,23 +205,23 @@ body {
     --heat-lift: 0.15;
     --legend-low: rgba(248, 113, 113, 0.45);
 
-    --ts-keyword: #E3A286;
-    --ts-string: #BFC98A;
-    --ts-comment: #A29E92;
-    --ts-function: #A9C4DA;
-    --ts-number: #DDB56A;
-    --ts-type: #A8C7BF;
-    --ts-punct: #A29E92;
+    --ts-keyword: #8BB4FA;
+    --ts-string: #94CC9E;
+    --ts-comment: #95A0B6;
+    --ts-function: #EBB05E;
+    --ts-number: #E2BE78;
+    --ts-type: #84C9C2;
+    --ts-punct: #95A0B6;
 
     --shadow-pop: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
     --shadow-card-hover: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.3);
 
-    --switch-track: #4A473F;
-    --switch-rim: #8A867A;
-    --switch-thumb: #ECE9E0;
-    --sheet-grabber: #4A473F;
+    --switch-track: #3C4760;
+    --switch-rim: #808CA6;
+    --switch-thumb: #ECEFF5;
+    --sheet-grabber: #3C4760;
 
-    --selection: rgba(224, 138, 99, 0.32);
-    --scrollbar: #4A473F;
+    --selection: rgba(139, 180, 250, 0.30);
+    --scrollbar: #3C4760;
   }
 }

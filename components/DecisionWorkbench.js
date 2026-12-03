@@ -23,6 +23,7 @@ import {
   formatElapsed,
   speedVersusLlm,
 } from '../lib/decisionPlayground';
+import { plainRunError } from '../lib/toolsLab';
 import {
   DECISION_BOOLEAN_NOTE,
   DECISION_THRESHOLD_NOTE,
@@ -85,12 +86,13 @@ function PercentBar({ probability, selected }) {
 }
 
 function BooleanAxis({ probability }) {
-  const left = Number.isFinite(probability) ? `${Math.max(0, Math.min(1, probability)) * 100}%` : '50%';
+  const hasValue = Number.isFinite(probability);
+  const left = hasValue ? `${Math.max(0, Math.min(1, probability)) * 100}%` : '50%';
   return (
-    <div className="decision-axis" aria-hidden="true">
+    <div className={`decision-axis${hasValue ? '' : ' is-unscored'}`} aria-hidden="true">
       <span className="decision-axis-end">no</span>
       <span className="decision-axis-track">
-        <span className="decision-axis-mark" style={{ left }} />
+        {hasValue && <span className="decision-axis-mark" style={{ left }} />}
       </span>
       <span className="decision-axis-end">yes</span>
     </div>
@@ -106,69 +108,80 @@ const QUESTION_TYPE_LABELS = {
   boolean: 'Yes or no',
 };
 
+function unscoredRows(question) {
+  if (question.type === 'choice' && question.criteria && !Array.isArray(question.criteria)) {
+    return Object.entries(question.criteria).map(([key, label]) => ({ key, label, probability: null, selected: false }));
+  }
+  if (question.type === 'score' && Array.isArray(question.criteria)) {
+    return question.criteria.map((label, index) => ({ key: String(index), label, probability: null, selected: false }));
+  }
+  return [];
+}
+
 function QuestionCard({ question, answer, confidence, followEdge = false }) {
-  const rows = answerRows(question, answer);
+  const rows = answer ? answerRows(question, answer) : unscoredRows(question);
   const scoreMax = Array.isArray(question.criteria) ? question.criteria.length - 1 : 0;
   const scoreNote = answer?.type === 'score'
     ? scoreCaption(answer.score, question.criteria)
     : null;
 
   return (
-    <article className="decision-card" data-follow-edge={followEdge ? '' : undefined}>
+    <article className={`decision-card decision-card--${question.type}`} data-follow-edge={followEdge ? '' : undefined}>
       <header className="decision-card-head">
         <h3>{question.label}</h3>
         <span className="decision-type">{QUESTION_TYPE_LABELS[question.type] || question.type}</span>
       </header>
       <p className="decision-instructions">{question.instructions}</p>
-      {answer?.type === 'choice' && (
-        <p className="decision-reading">
-          Picked <strong>{answer.choice}</strong>
-          {' · '}
-          {formatPercent(answer.probabilities?.[answer.choice])}
+      {question.type === 'choice' && (
+        <p className={`decision-reading${answer ? '' : ' is-placeholder'}`}>
+          {answer ? (
+            <>
+              Picked <strong>{answer.choice}</strong>
+              {' · '}
+              {formatPercent(answer.probabilities?.[answer.choice])}
+            </>
+          ) : (
+            'Not scored yet'
+          )}
         </p>
       )}
-      {answer?.type === 'score' && Number.isFinite(answer.score) && (
-        <p className="decision-reading">
-          Score <strong>{answer.score.toFixed(2)}</strong> of {scoreMax}
-          {scoreNote ? ` · ${scoreNote}` : ''}
+      {question.type === 'score' && (
+        <p className={`decision-reading${answer && Number.isFinite(answer.score) ? '' : ' is-placeholder'}`}>
+          {answer && Number.isFinite(answer.score) ? (
+            <>
+              Score <strong>{answer.score.toFixed(2)}</strong> of {scoreMax}
+              {scoreNote ? ` · ${scoreNote}` : ''}
+            </>
+          ) : (
+            'Not scored yet'
+          )}
         </p>
       )}
-      {answer?.type === 'boolean' && (
+      {question.type === 'boolean' && (
         <>
-          <BooleanAxis probability={answer.probability} />
-          <p className="decision-reading decision-boolean-readout">
-            {decisionBooleanReadout(formatPercent(answer.probability))}
+          <BooleanAxis probability={answer?.type === 'boolean' ? answer.probability : null} />
+          <p className={`decision-reading decision-boolean-readout${answer?.type === 'boolean' ? '' : ' is-placeholder'}`}>
+            {answer?.type === 'boolean'
+              ? decisionBooleanReadout(formatPercent(answer.probability))
+              : DECISION_BOOLEAN_NOTE}
           </p>
         </>
       )}
       {rows.length > 0 && (
-        <ul className="decision-rows">
+        <ul className={`decision-rows${answer ? '' : ' is-unscored'}`}>
           {rows.map((row) => (
             <li key={row.key} className={row.selected ? 'is-selected' : undefined}>
               <span className="decision-row-label">{row.key}</span>
               <PercentBar probability={row.probability} selected={row.selected} />
-              <span className="decision-row-pct">{formatPercent(row.probability)}</span>
+              <span className="decision-row-pct">{Number.isFinite(row.probability) ? formatPercent(row.probability) : '—'}</span>
               <span className="decision-row-hint">{row.label}</span>
             </li>
           ))}
         </ul>
       )}
-      {!answer && question.type !== 'boolean' && Array.isArray(question.criteria) && (
-        <ol className="decision-criteria">
-          {question.criteria.map((level) => <li key={level}>{level}</li>)}
-        </ol>
-      )}
-      {!answer && question.type === 'choice' && (
-        <ul className="decision-criteria">
-          {Object.entries(question.criteria).map(([key, label]) => (
-            <li key={key}><span className="decision-row-label">{key}</span> {label}</li>
-          ))}
-        </ul>
-      )}
-      {!answer && question.type === 'boolean' && (
-        <p className="decision-note">{DECISION_BOOLEAN_NOTE}</p>
-      )}
-      {answer && <ConfidenceDetails confidence={confidence} explain={question.type === 'choice'} />}
+      <div className="decision-confidence-slot">
+        {answer && <ConfidenceDetails confidence={confidence} explain={question.type === 'choice'} />}
+      </div>
     </article>
   );
 }
@@ -445,7 +458,7 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
       if (!response.ok) {
         setResult(null);
         setSession(markRunFailed(started.session));
-        setError(data.error || 'Scoring failed. Try again.');
+        setError(plainRunError(data.error || 'Scoring failed. Try again.'));
         return;
       }
       setResult(data);
@@ -537,27 +550,25 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
           </div>
 
           {/* The receipt and the speed line arrive after the cards below are
-              already on screen. Their room is held from the moment the run
-              starts, so the cards do not move when the answer lands. */}
-          {(loading || result || error) && (
-            <div className="decision-result-slot" data-follow-edge="">
-              {error && (
-                <p className="decision-error" role="alert">{error}</p>
-              )}
-              {result && (
-                <Receipt
-                  className="decision-result-meta"
-                  model={result.model}
-                  time={elapsed}
-                  tokens={tokensLabel}
-                  cost={costLabel ? `${costLabel}${result.cost.source === 'reported' ? '' : ' at list price'}` : null}
-                />
-              )}
-              {speedLine && (
-                <p className="decision-note decision-speed">{speedLine}</p>
-              )}
-            </div>
-          )}
+              already on screen. Their room is held from the start, so the
+              question cards do not jump down when Score it runs. */}
+          <div className="decision-result-slot" data-follow-edge={loading || result || error ? '' : undefined}>
+            {error && (
+              <p className="decision-error" role="alert">{error}</p>
+            )}
+            {result && (
+              <Receipt
+                className="decision-result-meta"
+                model={result.model}
+                time={elapsed}
+                tokens={tokensLabel}
+                cost={costLabel ? `${costLabel}${result.cost.source === 'reported' ? '' : ' at list price'}` : null}
+              />
+            )}
+            {speedLine && (
+              <p className="decision-note decision-speed">{speedLine}</p>
+            )}
+          </div>
 
           {/* The answers fill these cards in place, all at once. The result
               is the receipt and the first card: "New below" means the first

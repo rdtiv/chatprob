@@ -181,6 +181,10 @@
   font-weight: 500;
 }
 
+.home-card-foot dd:last-of-type {
+  color: var(--accent-2-text);
+}
+
 @media (max-width: 860px) {
   .home-view {
     padding-top: 40px;

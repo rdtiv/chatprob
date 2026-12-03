@@ -1,6 +1,18 @@
 # Glossary
 
-Every term that [Inside ChatProb](inside-chatprob.md) introduces, in alphabetical order, each with the chapter that first needs it. The walkthrough also uses bold for the labels you will see on screen and for the rules of its one sitting; only the terms below are glossary terms. The four everyday words in its prologue — language model, prompt, reply, request — are deliberately not here.
+Every term the six labs and [Inside ChatProb](inside-chatprob.md) use, in alphabetical order. Each entry starts with a plain definition and ends with the lab page or the walkthrough chapter that first needs it. The walkthrough also uses bold for the labels you will see on screen and for the rules of its one sitting; only the terms below are glossary terms.
+
+## agent
+
+A language model that is given a goal and a set of tools and is run in a loop, asking for one tool after another until it can answer or our server stops it. See [Agent](agent.md).
+
+## API
+
+A way for one program to ask another for something, with fixed rules for how to ask and for the shape of what comes back; the letters stand for application programming interface. See [Call](call.md).
+
+## API call
+
+One use of an API: one request sent and one response received. See [Call](call.md).
 
 ## calibration
 
@@ -10,13 +22,17 @@ How well a model's confidence tracks its correctness. A well-calibrated model is
 
 Everything the model can see when it writes a reply: the array of messages sent in the current request, system prompt included. There is no other memory. What feels like a conversation is the app re-sending the whole transcript every turn. See [chapter 6](inside-chatprob.md#6-the-model-remembers-nothing).
 
+## decision model
+
+A model that reads a situation and returns a score for each option you listed, and writes no sentences. See [Decide](decision.md).
+
 ## distribution
 
 The model's output at one position: a probability for every token in the vocabulary, all summing to 100%. Next-token prediction produces the distribution; sampling picks one token from it. See [chapter 3](inside-chatprob.md#3-reshaping-the-odds).
 
 ## fork point
 
-The first token at which the three replies to one prompt differ. Everything before it was identical because the same prompt and the same weights produced the same draws until the draws landed differently. The app rings it. See [chapter 5](inside-chatprob.md#5-three-replies-from-one-prompt).
+The first token at which the three replies to one prompt differ. Everything before it was identical: the same prompt and the same weights led to the same picks, until one pick differed. The app rings it. See [chapter 5](inside-chatprob.md#5-three-replies-from-one-prompt).
 
 ## frozen candidate set
 
@@ -28,7 +44,15 @@ The vector the model's last layer produces at the newest position: its compresse
 
 ## input tokens
 
-The tokens in a request: system prompt, every replayed message, the chat wrapper around each, and the new message. The API calls them prompt tokens and reports them in `usage`. Billed at the input rate, or the cached-input rate for the part served from the prompt cache. See [chapter 7](inside-chatprob.md#7-what-a-conversation-costs).
+The tokens in a request: system prompt, every replayed message, the message framing around each, and the new message. The API calls them prompt tokens and reports them in `usage`. Billed at the input rate, or the cached-input rate for the part served from the prompt cache. See [chapter 7](inside-chatprob.md#7-what-a-conversation-costs).
+
+## JSON
+
+A plain-text format for labeled data, written as names and values inside braces, such as `{"city": "Denver"}`. See [Call](call.md).
+
+## language model (LLM)
+
+A program that writes text one token at a time by rating how likely every possible next token is; LLM is short for large language model. See [chapter 2](inside-chatprob.md#2-every-piece-was-a-choice-and-you-can-watch-it-being-made).
 
 ## list price
 
@@ -62,9 +86,13 @@ The Chat Completions parameter for how many independent replies to draw for one 
 
 The only thing a language model does: given everything so far, produce a probability for every token that could come next. A reply is a chain of these predictions, each one conditioned on the token that was picked before. See [chapter 2](inside-chatprob.md#2-every-piece-was-a-choice-and-you-can-watch-it-being-made).
 
+## odds
+
+How likely the model rated a token, shown as a percentage on a word's card and as the word's color; the same number this glossary also calls probability. See [chapter 2](inside-chatprob.md#2-every-piece-was-a-choice-and-you-can-watch-it-being-made).
+
 ## one-round loop
 
-The shape of this app's tool use: the model may ask for a tool once, our server runs it, and the second request carries `tool_choice: "none"` so the model cannot ask again. The cap is structural, not a choice the model makes. See [chapter 9](inside-chatprob.md#9-a-way-past-the-cutoff-tool-calls).
+The shape of the Tools lab: the model may ask for a tool once, our server runs it, and the second request carries `tool_choice: "none"` so the model cannot ask again. The cap is structural, not a choice the model makes. The Agent lab lifts the cap and sets a step limit in its place. See [Tools](tools.md) and [chapter 9](inside-chatprob.md#9-a-way-past-the-cutoff-tool-calls).
 
 ## output tokens
 
@@ -72,7 +100,7 @@ The tokens the model wrote in a request. The API calls them completion tokens. B
 
 ## parallel tool calls
 
-More than one tool call in a single reply, as when a question names two cities. The server runs each and returns each result as its own `tool` message; at most three run, and any beyond that get a "skipped" error result so the model still sees one message per call. See [chapter 9](inside-chatprob.md#9-a-way-past-the-cutoff-tool-calls).
+More than one tool call in a single reply, as when a question names two cities. In the Tools lab our server runs each and returns each result as its own `tool` message; at most three run, and any beyond that get a "skipped" error result so the model still sees one message per call. See [chapter 9](inside-chatprob.md#9-a-way-past-the-cutoff-tool-calls).
 
 ## perplexity
 
@@ -80,11 +108,11 @@ More than one tool call in a single reply, as when a question names two cities. 
 
 ## persistence
 
-The app saving the transcript in the browser's `localStorage` and restoring it on reload. Nothing is stored on the server. Only the newest twenty replies keep their alternatives; the exact request is kept for the newest turn only; the controls are not saved at all. See [chapter 10](inside-chatprob.md#10-what-the-page-keeps).
+The app saving the Generate conversation in the browser's `localStorage` and restoring it on reload. Nothing is stored on the server, and the other labs save nothing. Only the newest twenty replies keep their alternatives; the exact request is kept for the newest turn only; the controls are not saved at all. See [chapter 10](inside-chatprob.md#10-what-the-page-keeps).
 
 ## presence penalty
 
-A flat amount subtracted from the logprob of any token that has already appeared in the reply, however many times. Sent as `presence_penalty`. This app's default is `0.45`, a slight lean against repetition. See [chapter 3](inside-chatprob.md#3-reshaping-the-odds).
+A flat amount subtracted from the raw score (the logit) of any token that has already appeared in the reply, however many times. Sent as `presence_penalty`. This app's default is `0.45`, a slight lean against repetition. See [chapter 3](inside-chatprob.md#3-reshaping-the-odds).
 
 ## probability
 
@@ -98,9 +126,17 @@ A provider-side discount on input tokens that form a long enough unchanged prefi
 
 Sending the earlier turns of a conversation again as part of a new request, because the model keeps nothing between requests. The pale blocks in the exact-request view and the pale segment of each staircase bar are the replayed part. See [chapter 6](inside-chatprob.md#6-the-model-remembers-nothing).
 
+## request
+
+What a program sends to an API: in lab 1 an address with one blank filled in, in the model labs a list of messages and settings. See [Call](call.md).
+
+## response
+
+What an API sends back for one request: a status code and, usually, data; this site calls the text a model writes a reply instead. See [Call](call.md).
+
 ## roles
 
-The label on each message saying who it is from: `system` (instructions from the app), `user` (you), `assistant` (the model), and — only in a tool round — `tool` (a result our server is handing back). See [chapter 6](inside-chatprob.md#6-the-model-remembers-nothing).
+The label on each message saying who it is from: `system` (instructions from the app), `user` (you), `assistant` (the model), and — in the Tools and Agent labs — `tool` (a result our server is handing back). See [chapter 6](inside-chatprob.md#6-the-model-remembers-nothing).
 
 ## sampled token
 
@@ -108,7 +144,11 @@ The token that was actually picked at a position and landed in the reply, as opp
 
 ## sampling
 
-Drawing one token at random from the distribution, weighted by probability, so a 70% token lands about seven times in ten. The reason the same prompt gives different replies, and the step the Sampling controls reshape. See [chapter 3](inside-chatprob.md#3-reshaping-the-odds).
+Drawing one token at random from the distribution, weighted by probability, so a 70% token lands about seven times in ten. The reason the same prompt gives different replies, and the moment the Sampling controls reshape. See [chapter 3](inside-chatprob.md#3-reshaping-the-odds).
+
+## score
+
+A number a decision model returns for one option or one scale, saying how strongly the situation points to it; it measures, and a rule of yours decides. See [Decide](decision.md).
 
 ## seed
 
@@ -117,6 +157,22 @@ A number handed to the API's random draw so that two requests with the same seed
 ## softmax
 
 The operation that turns raw scores into a distribution summing to 100%. The card's what-if view applies it to the frozen rows alone, after dividing each logprob by the temperature — which is why at temperature `1.0` the what-if is simply the raw rows renormalized. See [chapter 4](inside-chatprob.md#4-what-else-it-weighed).
+
+## stage
+
+One fixed part of a run in the Tools and Analyze labs, such as "The model asks" or "Server runs it"; our server sets the order, not the model. See [Tools](tools.md) and [Analyze](code.md).
+
+## status code
+
+The three-digit number on every response that says how the request went, such as `200` for found and `404` for not found. See [Call](call.md).
+
+## step
+
+One trip around the Agent loop: one request to the model, and the tool calls our server then runs for it. See [Agent](agent.md).
+
+## step limit
+
+The largest number of steps our server lets an agent take before it stops the tool calls and asks the model for its answer. See [Agent](agent.md).
 
 ## streaming
 
@@ -130,13 +186,17 @@ A message with the role `system`, placed before the conversation, that instructs
 
 A number the logprobs are divided by before sampling. Below `1` the favorite gets more likely; above `1` the draw wanders further; at `0` the top token is taken every time. Three different things on this screen involve it, and only the pinned card's what-if view moves with the slider. See [chapter 3](inside-chatprob.md#3-reshaping-the-odds) and [chapter 4](inside-chatprob.md#4-what-else-it-weighed).
 
+## threshold
+
+A line you draw on a score, with a rule for what happens on each side of it, such as "escalate when severity reaches 2". See [Decide](decision.md).
+
 ## time to first token
 
 The gap between sending and seeing the first token of the reply — the part of waiting people feel. Streaming shortens it; the timing line under a streamed reply reports it. See [chapter 2](inside-chatprob.md#2-every-piece-was-a-choice-and-you-can-watch-it-being-made).
 
 ## token
 
-The unit a model reads and writes: a chunk of text from its vocabulary, not a word and not a character. *strawberry* is three of them. Requests are billed, limited and measured in tokens. See [chapter 1](inside-chatprob.md#1-your-words-become-pieces).
+A word-piece: the small chunk of text a language model reads and writes, so that *strawberry* is three tokens, not one word and not ten letters. See [chapter 1](inside-chatprob.md#1-your-words-become-pieces).
 
 ## tokenizer
 
@@ -144,23 +204,23 @@ The program that cuts text into tokens by finding, left to right, the longest ch
 
 ## tool
 
-A piece of code our server can run on the model's behalf — the API calls it a function. The model never runs it; it asks for it, in a form the server can read. This app offers exactly one, `get_weather`. See [chapter 9](inside-chatprob.md#9-a-way-past-the-cutoff-tool-calls).
+A program our server is willing to run when a model asks for it, described to the model by a name, a sentence about what it does, and the values it needs. See [Tools](tools.md) and [chapter 9](inside-chatprob.md#9-a-way-past-the-cutoff-tool-calls).
 
 ## tool call
 
-A structured reply from the model — a function name and JSON arguments — asking for a tool to be run, emitted token by token the same way it writes words. The API exposes no logprobs over those tokens. See [chapter 9](inside-chatprob.md#9-a-way-past-the-cutoff-tool-calls).
+A model's written request to run a tool — the tool's name and the values to pass, as JSON — which does nothing until our server runs it. See [Tools](tools.md) and [chapter 9](inside-chatprob.md#9-a-way-past-the-cutoff-tool-calls).
 
 ## tool result
 
-What a tool returned, handed back to the model as a message with the role `tool`. It is context like any other message: everything the model knows about the weather is that text. See [chapter 9](inside-chatprob.md#9-a-way-past-the-cutoff-tool-calls).
+What a tool returned, handed back to the model as a message with the role `tool`. It is context like any other message: everything the model knows about the weather is that text. See [Tools](tools.md) and [chapter 9](inside-chatprob.md#9-a-way-past-the-cutoff-tool-calls).
 
 ## tool schema
 
-The description of a tool sent beside the messages: its name, an English description of what it does and when to use it, and its parameters. It is the only documentation the model gets, and the panel shows it exactly as the model receives it. See [chapter 9](inside-chatprob.md#9-a-way-past-the-cutoff-tool-calls).
+The description of a tool sent beside the messages: its name, an English description of what it does and when to use it, and its parameters. It is the only documentation the model gets. Stage 1 of the Tools lab shows it in plain words, and **See the exact request** shows it as sent. See [Tools](tools.md) and [chapter 9](inside-chatprob.md#9-a-way-past-the-cutoff-tool-calls).
 
 ## tool_choice
 
-The request parameter that says whether the model may ask for a tool. The second request of a tool turn sets it to `"none"`, so the schema stays in the prompt but a second call is forbidden. See [chapter 9](inside-chatprob.md#9-a-way-past-the-cutoff-tool-calls).
+The request parameter that says whether the model may ask for a tool. The second request of a Tools run sets it to `"none"`, so the schema stays in the prompt but a second call is forbidden; the Agent lab does the same when the step limit is reached. See [chapter 9](inside-chatprob.md#9-a-way-past-the-cutoff-tool-calls).
 
 ## top-5 candidates
 
@@ -180,7 +240,7 @@ Cutting the front of the message array before sending, which is what **Forget ol
 
 ## usage
 
-The token accounting the API returns with every response: input tokens, output tokens, and how many input tokens came from the prompt cache. A tool turn sums two requests and keeps the split under `rounds`. See [chapter 7](inside-chatprob.md#7-what-a-conversation-costs).
+The token accounting the API returns with every response: input tokens, output tokens, and how many input tokens came from the prompt cache. A Tools run sums two requests and keeps the split under `rounds`. See [chapter 7](inside-chatprob.md#7-what-a-conversation-costs).
 
 ## vector
 

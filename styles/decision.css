@@ -129,8 +129,7 @@
 .decision-instructions,
 .decision-reading,
 .decision-note,
-.decision-key-note,
-.decision-criteria {
+.decision-key-note {
   margin: 0;
   font-size: var(--fs-sm);
   line-height: 1.55;
@@ -210,21 +209,35 @@
   font-size: var(--fs-xs);
 }
 
-.decision-criteria {
-  margin: 12px 0 0;
-  padding-left: 20px;
-}
-
-.decision-criteria li + li {
-  margin-top: 2px;
-}
-
 .decision-run {
   margin: 8px 0 0;
 }
 
-.decision-run .lab-run-button:disabled {
+.decision-run .lab-run-button:disabled,
+.decision-run .lab-run-button[aria-disabled='true'] {
   cursor: progress;
+}
+
+.decision-reading.is-placeholder {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.decision-card--score .decision-reading {
+  min-height: 3.1em;
+}
+
+.decision-rows.is-unscored .decision-row-pct {
+  color: var(--ink-3);
+}
+
+.decision-confidence-slot {
+  display: flow-root;
+  min-height: 48px;
+}
+
+.decision-axis.is-unscored .decision-axis-track {
+  opacity: 0.65;
 }
 
 .decision-error {

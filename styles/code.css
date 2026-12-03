@@ -89,8 +89,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  /* Room for "Edit and ask again", which arrives when the run ends. */
-  min-height: 30px;
+  /* Hold one height for both inline Stop while live and "Edit and ask again"
+     afterward, so the question below does not shift when the run ends. */
+  min-height: 36px;
   margin-bottom: -8px;
 }
 
@@ -684,6 +685,13 @@
   height: 10px;
 }
 
+.code-flow-arrow-down {
+  display: none;
+  flex: 0 0 auto;
+  width: 12px;
+  height: 20px;
+}
+
 /* --- The exact requests ---------------------------------------------------- */
 
 .code-request-head {
@@ -717,6 +725,13 @@
 
 .code-fence-copy {
   margin-left: auto;
+  min-height: 34px;
+}
+
+.code-stop-inline {
+  min-height: 36px;
+  padding: 4px 14px;
+  font-size: var(--fs-xs);
 }
 
 /* Held to a fixed height while the model writes and afterwards, so a long
@@ -733,9 +748,14 @@
   background: var(--wash);
 }
 
-/* "Show all" / "Show less" is the only way to the rest of the function on a
-   phone, so it gets a full-size touch target there. */
+/* "Show all" / "Show less" and "Copy" are reached directly by thumb on a
+   phone, so both get touch-sized targets there. */
 @media (pointer: coarse) {
+  .code-fence-copy {
+    min-height: 40px;
+    padding-inline: 14px;
+  }
+
   .code-fence-more {
     min-height: 44px;
     padding-inline: 20px;
@@ -915,5 +935,93 @@
   .code-disclosure-file {
     flex-basis: 100%;
     margin-left: 18px;
+  }
+}
+
+/* On phones, stack the Analyze progression vertically so all four stages and
+   every handoff label are visible at a glance without sideways swiping. */
+@media (max-width: 680px) {
+  .code-flow {
+    padding: 16px;
+  }
+
+  .code-flow-scroll {
+    overflow-x: visible;
+    padding-bottom: 0;
+  }
+
+  .code-flow-track {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 0;
+  }
+
+  .code-flow-node {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    padding: 8px 12px;
+  }
+
+  .code-flow-node-top {
+    display: contents;
+  }
+
+  .code-flow-step {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: baseline;
+  }
+
+  .code-flow-title {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: baseline;
+    margin-top: 0;
+  }
+
+  .code-flow-node-top > .code-flow-dot,
+  .code-flow-node-top > .code-flow-icon {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+    justify-self: end;
+  }
+
+  .code-flow-detail {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    align-self: baseline;
+    margin-top: 2px;
+  }
+
+  .code-flow-meta {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    align-self: baseline;
+    margin-top: 0;
+    padding-top: 0;
+  }
+
+  .code-flow-connector {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 2px 0 2px 14px;
+  }
+
+  .code-flow-arrow {
+    display: none;
+  }
+
+  .code-flow-arrow-down {
+    display: block;
+  }
+
+  .code-flow-edge-label {
+    max-width: none;
+    text-align: left;
   }
 }

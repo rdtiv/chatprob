@@ -29,8 +29,8 @@ function MyApp({ Component, pageProps }) {
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta key="theme-color-dark" name="theme-color" content="#1B1A17" media="(prefers-color-scheme: dark)" />
-        <meta key="theme-color-light" name="theme-color" content="#F5F3EC" />
+        <meta key="theme-color-dark" name="theme-color" content="#131720" media="(prefers-color-scheme: dark)" />
+        <meta key="theme-color-light" name="theme-color" content="#F6F6F2" />
       </Head>
       <Component {...pageProps} />
     </>

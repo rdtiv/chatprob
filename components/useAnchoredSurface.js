@@ -28,11 +28,15 @@ export function useSheetMode() {
 }
 
 // The top edge of everything docked under the transcript: the "Now change
-// something" strip when it is showing, otherwise the composer.
+// something" strip when it is showing, otherwise the composer. Only visible
+// elements count: when another lab is active, Generate's composer is still in
+// the DOM with `hidden`, whose bounding rect would otherwise read 0.
 function dockedTop(fallback) {
   const strip = document.querySelector('.chat-container > .lab-change');
   const form = document.querySelector('.message-form');
-  const edge = strip?.getClientRects().length ? strip : form;
+  const edge = strip?.getClientRects().length
+    ? strip
+    : (form?.getClientRects().length ? form : null);
   return edge ? edge.getBoundingClientRect().top : fallback;
 }
 
@@ -77,9 +81,9 @@ export function useAnchoredSurface({ ref, isSheet, anchor, remeasureKey }) {
       const header = document.querySelector('.chat-header');
       const chromeBottom = header?.getBoundingClientRect().bottom ?? 0;
       const topSafe = Math.max(padding, chromeBottom + 8);
-      // Stay above whatever is docked under the transcript: the "Now change
-      // something" strip when it is showing, otherwise the composer.
-      const bottomSafe = dockedTop(window.innerHeight - 80) - 8;
+      // Stay above whatever is docked under the transcript when Generate is
+      // active; in other labs (like Tools) use the full viewport height.
+      const bottomSafe = dockedTop(window.innerHeight - 4) - 8;
       // On a short window the card may not fit between the header and the
       // dock; cap it there and let it scroll inside rather than cover the
       // chips and the send button. Measure the natural height first.
@@ -106,10 +110,9 @@ export function useAnchoredSurface({ ref, isSheet, anchor, remeasureKey }) {
         top = Math.max(topSafe, bottomSafe - rect.height);
       }
 
-      // Clamp horizontally to the chat panel, not the viewport: the card is
-      // rendered inside the masked transcript scroller, and a mask clips even
-      // position: fixed descendants at the panel's edges. The header spans the
-      // panel's full width, so its rect is the panel's horizontal extent.
+      // Keep the popover horizontally aligned within the chat panel's bounds.
+      // The header spans the panel's full width, so its rect is the panel's
+      // horizontal extent.
       const panel = header?.getBoundingClientRect();
       const leftSafe = (panel?.left ?? 0) + padding;
       const rightSafe = (panel?.right ?? viewportWidth) - padding;
@@ -121,10 +124,11 @@ export function useAnchoredSurface({ ref, isSheet, anchor, remeasureKey }) {
     return observeSurfaceEdges(apply);
   }, [ref, anchor, isSheet, remeasureKey]);
 
-  // `bottom` on a fixed element is measured from the layout viewport, which iOS does
-  // not shrink for the keyboard; `visualViewport.offsetTop + height` is the bottom of
-  // what is actually visible; `min(formTop, viewportBottom)` docks above the composer
-  // when visible, above the keyboard when not.
+  // `bottom` on a fixed element is measured from the layout viewport, which iOS
+  // does not shrink for the keyboard; `visualViewport.offsetTop + height` is
+  // the bottom of what is actually visible, so mobile sheets dock cleanly to
+  // the bottom of the visual viewport (rising above the keyboard if open) and
+  // never cross into `.chat-header`.
   useEffect(() => {
     if (!isSheet) {
       const card = ref.current;
@@ -139,9 +143,14 @@ export function useAnchoredSurface({ ref, isSheet, anchor, remeasureKey }) {
       const vvTop = vv ? vv.offsetTop : 0;
       const vvHeight = vv ? vv.height : window.innerHeight;
       const viewportBottom = vvTop + vvHeight;
-      const dockTop = Math.min(dockedTop(viewportBottom), viewportBottom) - 8;
-      card.style.bottom = `${window.innerHeight - dockTop}px`;
-      card.style.maxHeight = `${Math.min(dockTop - vvTop - 12, Math.max(160, Math.round(vvHeight * 0.7)))}px`;
+      const header = document.querySelector('.chat-header');
+      const chromeBottom = header?.getBoundingClientRect().bottom ?? vvTop;
+      const topSafe = Math.max(vvTop + 8, chromeBottom + 8);
+      const bottomGap = 8;
+      card.style.bottom = `${Math.max(0, window.innerHeight - viewportBottom) + bottomGap}px`;
+      const available = Math.max(0, Math.floor(viewportBottom - bottomGap - topSafe));
+      const heightRatio = vvHeight < 640 ? 0.78 : 0.68;
+      card.style.maxHeight = `${Math.min(available, Math.round(vvHeight * heightRatio))}px`;
     };
     return observeSurfaceEdges(apply);
   }, [ref, isSheet, remeasureKey]);

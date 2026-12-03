@@ -38,6 +38,17 @@ function StatusDot({ status }) {
 function Connector({ label, active }) {
   return (
     <div className={`code-flow-connector${active ? ' is-active' : ''}`} aria-hidden="true">
+      <svg className="code-flow-arrow-down" viewBox="0 0 12 20" width="12" height="20">
+        <line x1="6" y1="1" x2="6" y2="15" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        <path
+          d="M2.5 12 6 17 9.5 12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
       <span className="code-flow-edge-label">{label}</span>
       <svg className="code-flow-arrow" viewBox="0 0 40 12" width="40" height="12" preserveAspectRatio="none">
         <line x1="1" y1="6" x2="33" y2="6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />

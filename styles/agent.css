@@ -228,8 +228,8 @@
 }
 
 .agent-cap-pill {
-  min-width: 36px;
-  height: 28px;
+  min-width: 38px;
+  min-height: 36px;
   padding: 0 10px;
   border: 0;
   border-radius: var(--r-pill);

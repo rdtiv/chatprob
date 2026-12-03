@@ -15,6 +15,7 @@ import {
   stopAgentRun,
 } from '../lib/agentSession';
 import { readAgentStream } from '../lib/agentStream';
+import { plainRunError } from '../lib/toolsLab';
 import {
   describeStepBarLabel,
   describeStepHeadline,
@@ -448,7 +449,7 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
         let message = 'The agent loop did not start. Try again.';
         try {
           const data = await response.json();
-          if (data?.error) message = data.error;
+          if (data?.error) message = plainRunError(data.error);
         } catch {
           // ignore non-JSON error
         }
@@ -460,7 +461,10 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
         response.body,
         (event) => {
           if (runIdRef.current !== myRunId) return;
-          setSession((prev) => applyAgentEvent(prev, event));
+          const normalized = event?.type === 'error'
+            ? { ...event, message: plainRunError(event.message || 'The agent loop did not finish. Try again.') }
+            : event;
+          setSession((prev) => applyAgentEvent(prev, normalized));
         },
         { signal: controller.signal }
       );
