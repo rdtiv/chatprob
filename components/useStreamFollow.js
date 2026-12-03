@@ -272,8 +272,12 @@ export function useStreamFollow(nodeRef, { live = false } = {}) {
     let touchTarget = null;
     const watching = () => stateRef.current.phase !== 'idle' || stateRef.current.target != null;
     const intent = () => {
-      const next = userScrolled(stateRef.current);
-      if (next === stateRef.current) return;
+      const before = stateRef.current;
+      const next = userScrolled(before);
+      if (next === before) return;
+      // The reader wins at once: an animated scroll of ours that is still
+      // moving is stopped where it is, not left to finish under their hand.
+      if (before.target != null) scroller.scrollTo({ top: scroller.scrollTop, behavior: 'instant' });
       stateRef.current = next;
       schedule();
     };
