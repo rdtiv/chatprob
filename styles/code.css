@@ -732,6 +732,15 @@
   background: var(--wash);
 }
 
+/* "Show all" / "Show less" is the only way to the rest of the function on a
+   phone, so it gets a full-size touch target there. */
+@media (pointer: coarse) {
+  .code-fence-more {
+    min-height: 44px;
+    padding-inline: 20px;
+  }
+}
+
 /* Disabled means "nothing to copy yet" or "Copied": a quiet label. */
 .code-fence-copy:disabled {
   background: transparent;
