@@ -1,46 +1,110 @@
-/* Split out of globals.css. Cross-file source order is load-bearing: keep the @import order in globals.css. */
+/* Generate: the transcript. Cross-file source order is load-bearing: keep the
+   @import order in globals.css. */
+
+.messages-container {
+  padding: 32px var(--col-pad);
+  scroll-padding: 16px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- Empty start --------------------------------------------------------- */
 
 .prompt-chips {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  padding: 4px 0 16px;
-}
-
-.prompt-chip {
-  border-radius: var(--r-pill);
-  padding: 6px 12px;
-  font-size: var(--fs-2);
-  line-height: 1.3;
-  color: var(--ink);
-  cursor: pointer;
-  text-align: left;
-}
-
-.prompt-chip:hover:not(:disabled) {
-  border-color: var(--accent-line);
-  background-color: var(--accent-soft);
-  color: var(--accent-ink);
-}
-
-.prompt-chip:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  padding: 0 0 20px;
 }
 
 .prompt-chips-label {
-  font-size: var(--fs-1);
-  color: var(--muted);
-  align-self: center;
+  flex-basis: 100%;
+  margin-top: 8px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.prompt-chips-hint {
+  flex-basis: 100%;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+/* Follow-up chip strip: docked above the composer, aligned to the column.
+   Child combinator — .prompt-chips is also the empty-start chip rows. */
+.chat-container > .prompt-chips {
+  flex: 0 0 auto;
+  padding: 12px var(--col-pad) 0;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+/* --- Messages ------------------------------------------------------------ */
+
+.message {
+  position: relative;
+  margin-bottom: 24px;
+  max-width: 100%;
+}
+
+.message-inner {
+  position: relative;
+  width: 100%;
+}
+
+.message.is-forgotten {
+  opacity: 0.55;
+}
+
+.message-front {
+  position: relative;
+  width: 100%;
+}
+
+.message-role,
+.message-header {
+  display: none;
+}
+
+.message-text {
+  overflow-wrap: break-word;
+  line-height: 1.5;
+}
+
+/* What the reader sent: a wash bubble on the right, shown as the tokens the
+   model receives. */
+.user-message {
+  align-self: flex-end;
+  margin-left: auto;
+  max-width: 80%;
+  padding: 12px 16px;
+  display: inline-flex;
+  flex-direction: column;
+  background-color: var(--wash);
+  border-radius: var(--r-card);
+}
+
+.user-message .message-text {
+  padding: 0;
+  margin: 0;
+  line-height: 1.5;
+  /* Match the tokenized-chunk path so bubbles do not reflow when the encoder loads. */
+  white-space: pre-wrap;
 }
 
 .user-token-chunk {
-  background-color: rgba(var(--slate-rgb), 0.10);
+  background-color: rgba(var(--ink-rgb), 0.06);
   /* Square, like .token: adjacent chunks must read as one band, not scallops. */
   border-radius: 0;
   padding: 2px 0;
-  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 15px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
   line-height: 1.75;
   white-space: pre-wrap;
   box-decoration-break: clone;
@@ -48,132 +112,71 @@
 }
 
 .user-token-chunk.is-alt {
-  background-color: rgba(var(--slate-rgb), 0.20);
+  background-color: rgba(var(--ink-rgb), 0.13);
 }
 
 .user-token-chunk.is-partial {
-  color: var(--muted-2);
+  color: var(--ink-2);
 }
 
-.messages-container {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  /* The chrome floats over the transcript, so the scroller reserves its height
-     as padding. 20px is the original inset on all four sides. */
-  padding:
-    calc(20px + var(--header-h) + var(--why-h))
-    20px
-    calc(20px + var(--composer-h) + var(--followup-h));
-  /* Not decoration: without these, tab-focusing a token near a scroll edge parks
-     it under the glass chrome. */
-  scroll-padding-top: calc(var(--header-h) + var(--why-h));
-  scroll-padding-bottom: calc(var(--composer-h) + var(--followup-h));
-  display: flex;
-  flex-direction: column;
-  -webkit-overflow-scrolling: touch;
-}
-
-/* Scroll edge effect: content dissolves as it slides under the glass header
-   and composer, instead of ending on a hard cut at the container edge. The
-   mask is on the SCROLL CONTAINER, so it is fixed in the scrollport and the
-   content moves under it (mask-origin resolves against the border box, and
-   .messages-container has no border, so border box == padding box == the
-   scrollport including its padding).
-
-   The ramps end exactly at the two bar edges — see §9.2. Nothing legible is
-   ever dimmed; every faded pixel is behind frosted glass.
-
-   Hover-capable pointers only. On iOS Safari a mask on an
-   `-webkit-overflow-scrolling: touch` scroller drops the momentum-scroll fast
-   path and re-composites the masked layer every frame; on desktop the mask is
-   a static gradient applied as a layer property and scrolling stays cheap.
-   Sheets (the mobile popover mode) are coarse-pointer only, so this also keeps
-   the fade and the sheet from ever meeting. */
-@media (hover: hover) and (pointer: fine) {
-  .messages-container {
-    --fade-top: var(--header-h);
-    --fade-bottom: var(--composer-h);
-    -webkit-mask-image: linear-gradient(
-      to bottom,
-      transparent 0,
-      #000 var(--fade-top),
-      #000 calc(100% - var(--fade-bottom)),
-      transparent 100%
-    );
-    mask-image: linear-gradient(
-      to bottom,
-      transparent 0,
-      #000 var(--fade-top),
-      #000 calc(100% - var(--fade-bottom)),
-      transparent 100%
-    );
-  }
-}
-
-.message {
-  margin-bottom: 16px;
-  border-radius: var(--r-2);
-  max-width: 80%;
-  position: relative;
-}
-
-.message-inner {
-  position: relative;
+/* What came back: the same card as everywhere else, the full column wide, so
+   the reply and the cost card under it share one width. */
+.assistant-message {
+  align-self: stretch;
   width: 100%;
-  height: 100%;
-  transition: all 0.3s ease;
 }
 
-.message.is-forgotten {
-  opacity: 0.55;
-}
-
-.forgotten-divider {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  margin: 4px 0 16px;
-}
-
-.forgotten-divider-rule {
-  display: block;
-  width: 100%;
-  border-top: 1px dashed var(--line-3);
-}
-
-.forgotten-divider-text {
-  margin: 0;
-  font-size: var(--fs-1);
-  line-height: 1.35;
-  color: var(--muted-2);
-}
-
-.forgotten-divider-text strong {
-  color: var(--muted);
-  font-weight: 600;
+.assistant-message .message-inner {
+  padding: 20px 24px;
 }
 
 .assistant-message .message-header {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  min-height: 24px;
-  margin-bottom: 2px;
+  min-height: 32px;
+  margin-bottom: 8px;
 }
+
+.forgotten-divider {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 24px;
+}
+
+.forgotten-divider-rule {
+  display: block;
+  width: 100%;
+  border-top: 1px dashed var(--line-2);
+}
+
+.forgotten-divider-text {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.forgotten-divider-text strong {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+/* --- Reply tabs ---------------------------------------------------------- */
 
 .completion-tabs-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   position: relative;
 }
 
 .completion-tabs-label {
-  font-size: var(--fs-1);
-  color: var(--muted);
-  margin-right: 6px;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--ink-3);
 }
 
 .completion-tabs-label-short {
@@ -185,7 +188,7 @@
   align-items: center;
   gap: 2px;
   padding: 2px;
-  background: var(--tab-track);
+  background: var(--wash);
   border-radius: var(--r-pill);
 }
 
@@ -193,24 +196,26 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-width: 22px;
-  height: 20px;
-  padding: 0 6px;
+  gap: 6px;
+  min-width: 36px;
+  height: 28px;
+  padding: 0 10px;
   border: none;
   background: transparent;
   border-radius: var(--r-pill);
-  font-size: var(--fs-1);
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: 500;
   line-height: 1;
-  color: var(--muted);
+  color: var(--ink-2);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
 }
 
 .completion-tab-number {
   line-height: 1;
-  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .completion-tab-dot {
@@ -220,15 +225,17 @@
   flex-shrink: 0;
 }
 
-.completion-tab:hover:not(.is-active):not(:disabled) {
-  color: var(--ink-strong);
-  background: var(--tab-hover-bg);
+@media (hover: hover) {
+  .completion-tab:hover:not(.is-active):not(:disabled) {
+    color: var(--ink);
+    background: var(--ink-tint);
+  }
 }
 
 .completion-tab.is-active {
-  background: var(--tab-active-bg);
+  background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 1px 2px var(--shadow-1), inset 0 1px 0 var(--glass-specular);
+  box-shadow: 0 0 0 1px var(--line-2);
 }
 
 .completion-tabs.is-locked {
@@ -236,157 +243,48 @@
 }
 
 .completion-tabs.is-locked .completion-tab:not(.is-active) {
-  opacity: 0.35;
+  opacity: 0.4;
 }
 
 .completion-tab:disabled {
   cursor: default;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .completion-tab {
-    transition: none;
-  }
-}
-
 .completion-lock {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 28px;
+  height: 28px;
   border: none;
   background: transparent;
-  padding: 2px;
-  color: var(--muted-2);
+  border-radius: var(--r-pill);
+  color: var(--ink-3);
   cursor: pointer;
-}
-
-.completion-lock:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
-  border-radius: var(--r-2);
 }
 
 .completion-lock-note {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   right: 0;
   z-index: 20;
   width: max-content;
-  max-width: 26ch;
-  padding: 6px 8px;
+  max-width: 28ch;
+  padding: 8px 12px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--r-2);
-  box-shadow: 0 2px 8px var(--shadow-2);
-  font-size: var(--fs-1);
-  line-height: 1.3;
-  color: var(--muted);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--ink-2);
 }
 
-.message-front {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-
-.user-message {
-  background-color: var(--user-bubble);
-  align-self: flex-end;
-  margin-left: auto;
-  padding: 4px 12px;
-  display: inline-flex;
-  flex-direction: column;
-}
-
-.user-message .message-text {
-  line-height: 1.2;
-  padding: 0;
-  margin: 0;
-  /* Match the tokenized-chunk path so bubbles do not reflow when the encoder loads. */
-  white-space: pre-wrap;
-}
-
-.message-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 8px;
-  margin-top: 4px;
-  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-.token-usage {
-  line-height: 1;
-  font-size: var(--fs-1);
-  color: var(--muted);
-}
-
-.token-usage {
-  font-variant-numeric: tabular-nums;
-}
-
-.user-message .token-usage {
-  line-height: 1.35;
-  white-space: normal;
-}
-
-.reply-token-count {
-  display: inline;
-  margin-left: 0.6em;
-  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: var(--fs-1);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.75;
-  color: var(--muted);
-  user-select: none;
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-.message-aborted-note {
-  margin-top: 4px;
-  font-size: var(--fs-1);
-  line-height: 1.35;
-  color: var(--muted);
-}
-
-.token-usage-summary { display: inline-flex; align-items: center; gap: 4px; }
-.token-usage-toggle { border: none; background: transparent; color: var(--muted); font-size: var(--fs-1); cursor: pointer; padding: 2px 4px; display: inline-flex; align-items: center; }
-.token-usage-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: var(--r-1); }
-.token-usage-details {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin-top: 3px;
-  font-size: var(--fs-1);
-  line-height: 1.35;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  /* The panel must never set the bubble's width: containment keeps it out of the
-     shrink-wrap measurement, so it fills wide bubbles and wraps in narrow ones. */
-  contain: inline-size;
-}
-
-.assistant-message {
-  align-self: flex-start;
-}
-
-.assistant-message .message-inner {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-2);
-  padding: 10px 14px;
-}
-
-.message-role {
-  display: none;
-}
-
-.message-text {
-  word-wrap: break-word;
-  line-height: 1.4;
-}
-
+/* --- Tokens: the heatmap -------------------------------------------------
+   The fill comes from JS-set custom properties so dark can re-gain it.
+   Message.js sets --conf-rgb / --conf-a / --conf-on per token; the fallbacks
+   render no fill for a token with no measured probability (--conf-on gates
+   the dark lift so an unmeasured token never gets a fill). */
 .token {
   cursor: pointer;
   display: inline-block;
@@ -394,215 +292,20 @@
   white-space: pre-wrap;
   margin: 0;
   padding: 2px 0;
-  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 15px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
   line-height: 1.75;
+  color: var(--ink);
   /* No radius on the fill: adjacent tokens must read as one continuous
      highlighter band, not a row of scalloped pills. The outlined states
-     (hover ring, fork, coach pulse) round their own corners in surfaces.css. */
+     (hover ring, fork, coach pulse) round their own corners. */
   border-radius: 0;
-  transition: all 150ms ease;
+  background-color: rgba(var(--conf-rgb, 0, 0, 0), calc(var(--conf-a, 0) * var(--heat-gain, 1) + var(--heat-lift, 0) * var(--conf-on, 0)));
+  transition:
+    box-shadow var(--dur-1) var(--ease),
+    background-color var(--dur-1) var(--ease);
   position: relative;
   touch-action: manipulation;
-}
-
-.token.is-newline {
-  /* A newline-only token: show a small return glyph instead of an empty box. */
-  opacity: 0.45;
-  padding: 2px 3px;
-  font-size: 12px;
-}
-
-.token:hover {
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.5) !important;
-  background-color: var(--token-hover-bg) !important;
-}
-
-.token.is-unsure {
-  text-decoration: underline solid var(--underline-soft);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 2px;
-}
-
-.token.is-very-unsure {
-  text-decoration: underline solid var(--underline-strong);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 2px;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 0.3; transform: scale(0.9); }
-  50% { opacity: 1; transform: scale(1); }
-}
-
-.typing-dots {
-  display: flex;
-  justify-content: flex-start;
-  padding: 12px 16px;
-  margin-top: 8px;
-}
-
-.typing-dots span {
-  width: 6px;
-  height: 6px;
-  margin-right: 4px;
-  background-color: var(--muted);
-  border-radius: 50%;
-  animation: pulse 1s infinite ease-in-out;
-}
-
-.typing-dots span:nth-child(2) {
-  animation-delay: 0.2s;
-}
-
-.typing-dots span:nth-child(3) {
-  animation-delay: 0.4s;
-  margin-right: 0;
-}
-
-.probability-item.selected {
-  background-color: var(--accent-2);
-  color: var(--on-accent);
-}
-
-.probability-item.selected .token-text {
-  color: var(--on-accent);
-}
-
-@media (max-width: 768px) {
-  main {
-    padding: 0;
-    height: 100%;
-  }
-  
-  .chat-container {
-    height: 100%;
-    height: 100dvh;
-    margin: 0;
-    border-radius: 0;
-    max-width: none;
-    width: 100%;
-    --header-h: 88px;
-    --composer-h: 100px;
-  }
-
-  .message {
-    max-width: 90%;
-  }
-
-  .prompt-chip {
-    min-height: 44px;
-  }
-
-  .chat-header {
-    height: auto;
-    flex-wrap: wrap;
-    padding: 10px 16px 8px;
-    padding-top: max(10px, var(--safe-area-inset-top));
-  }
-
-  .header-actions {
-    width: 100%;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
-  .legend-inline {
-    order: 1;
-    flex-basis: 100%;
-    flex-wrap: wrap;
-  }
-
-  .legend-honesty {
-    margin-left: auto;
-  }
-
-  .completion-tabs-label-full {
-    display: none;
-  }
-
-  .completion-tabs-label-short {
-    display: inline;
-  }
-
-  .conversation-lesson {
-    padding: 12px;
-  }
-
-  .messages-container {
-    height: auto;
-    flex: 1;
-    min-height: 0;
-    padding-bottom: calc(12px + var(--composer-h) + var(--followup-h));
-  }
-
-  .token {
-    padding: 3px 0;
-    min-height: 26px;
-    line-height: 1.55;
-  }
-
-  .completion-tab {
-    min-width: 28px;
-    height: 28px;
-  }
-
-}
-
-@media (pointer: coarse) {
-  .completion-tab {
-    min-width: 44px;
-    height: 44px;
-  }
-
-  .completion-lock {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .token-usage-toggle {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .sampling-range {
-    /* min-height beats the base rule's height regardless of source order */
-    min-height: 44px;
-  }
-
-  .sampling-button {
-    min-height: 44px;
-  }
-}
-
-@supports (-webkit-touch-callout: none) {
-  .chat-container {
-    height: -webkit-fill-available;
-  }
-}
-
-.message-header {
-  display: none;
-}
-
-/* Heatmap fill comes from JS-set custom properties so dark mode can re-gain it.
-   Message.js sets --conf-rgb / --conf-a / --conf-on per token; the fallbacks render no fill
-   (--conf-on gates the dark lift so an unmeasured token never gets a 0.15 fill)
-   for a token with no measured probability (the old 'transparent' case). */
-.token {
-  background-color: rgba(var(--conf-rgb, 0, 0, 0), calc(var(--conf-a, 0) * var(--heat-gain, 1) + var(--heat-lift, 0) * var(--conf-on, 0)));
 }
 
 @media (prefers-color-scheme: dark) {
@@ -614,5 +317,204 @@
       var(--conf-rgb-dark, var(--conf-rgb, 0, 0, 0)),
       calc(var(--conf-a, 0) * var(--heat-gain, 1) + var(--heat-lift, 0) * var(--conf-on, 0))
     );
+  }
+}
+
+.token.is-newline {
+  /* A newline-only token: show a small return glyph instead of an empty box. */
+  color: var(--ink-3);
+  padding: 2px 3px;
+  font-size: var(--fs-xs);
+}
+
+.token:hover {
+  border-radius: var(--r-tick);
+  box-shadow: 0 0 0 1.5px var(--ink) !important;
+  z-index: 1;
+}
+
+.token.is-unsure {
+  text-decoration: underline solid var(--underline-soft);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.token.is-very-unsure {
+  text-decoration: underline solid var(--underline-strong);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+/* --- Receipts under a message: real data, mono ---------------------------- */
+
+.message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 12px;
+  font-family: var(--font-mono);
+}
+
+.user-message .message-meta {
+  margin-top: 6px;
+}
+
+.token-usage {
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.user-message .token-usage {
+  color: var(--ink-2);
+  white-space: normal;
+}
+
+.reply-token-count {
+  display: inline;
+  margin-left: 0.6em;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.75;
+  color: var(--ink-3);
+  user-select: none;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.message-aborted-note {
+  margin-top: 8px;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.token-usage-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.token-usage-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 4px;
+  color: var(--ink-3);
+}
+
+.token-usage-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  /* The panel must never set the bubble's width: containment keeps it out of the
+     shrink-wrap measurement, so it fills wide bubbles and wraps in narrow ones. */
+  contain: inline-size;
+}
+
+/* --- Waiting ------------------------------------------------------------- */
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.3; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+.typing-dots {
+  display: flex;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 8px 4px;
+}
+
+.typing-dots span {
+  width: 6px;
+  height: 6px;
+  background-color: var(--ink-3);
+  border-radius: 50%;
+  animation: pulse 1s infinite ease-in-out;
+}
+
+.typing-dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.typing-dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+/* --- Phone ---------------------------------------------------------------- */
+
+@media (max-width: 860px) {
+  .messages-container {
+    padding-top: 24px;
+    padding-bottom: 24px;
+  }
+
+  .message {
+    margin-bottom: 20px;
+  }
+
+  .user-message {
+    max-width: 90%;
+  }
+
+  .assistant-message .message-inner {
+    padding: 16px;
+  }
+
+  .completion-tabs-label-full {
+    display: none;
+  }
+
+  .completion-tabs-label-short {
+    display: inline;
+  }
+
+  .token {
+    padding: 3px 0;
+    min-height: 26px;
+    line-height: 1.6;
+  }
+}
+
+@media (pointer: coarse) {
+  .prompt-chip {
+    min-height: 44px;
+  }
+
+  .completion-tab {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .completion-lock {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* The summary wraps as text and the toggle follows its last word; negative
+     margins keep the 44px hit area from opening up the line. */
+  .token-usage-summary {
+    display: inline;
+  }
+
+  .token-usage-toggle {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin: -13px 0 -13px -10px;
+    vertical-align: middle;
+  }
+
+  .sampling-range {
+    /* min-height beats the base rule's height regardless of source order */
+    min-height: 44px;
   }
 }
