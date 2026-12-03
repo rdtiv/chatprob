@@ -3,7 +3,6 @@
 
 .messages-container {
   padding: 32px var(--col-pad);
-  scroll-padding: 16px 0;
   display: flex;
   flex-direction: column;
 }
@@ -143,6 +142,15 @@
   white-space: pre-wrap;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+}
+
+/* The same type before the tokenizer has cut the message into chunks. */
+.user-token-plain {
+  padding: 2px 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.75;
+  white-space: pre-wrap;
 }
 
 .user-token-chunk.is-alt {
@@ -404,6 +412,21 @@
 .user-message .token-usage {
   color: var(--ink-2);
   white-space: normal;
+}
+
+/* The count under a user bubble and, stacked in the same cell, a hidden line
+   the size of the count that replaces it when the reply lands. */
+.user-token-line {
+  display: grid;
+  min-height: 1.5em;
+}
+
+.user-token-line > span {
+  grid-area: 1 / 1;
+}
+
+.user-token-line-sizer {
+  visibility: hidden;
 }
 
 .reply-token-count {

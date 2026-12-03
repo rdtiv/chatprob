@@ -1,16 +1,7 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { labEyebrow, labFor } from '../../lib/coachCopy';
+import { useBrowserLayoutEffect, useFollow } from '../useStreamFollow';
 import LabStrip from './LabStrip';
-
-const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-
-function scrollerOf(node) {
-  for (let el = node?.parentElement; el; el = el.parentElement) {
-    const { overflowY } = window.getComputedStyle(el);
-    if (overflowY === 'auto' || overflowY === 'scroll') return el;
-  }
-  return null;
-}
 
 // The opening of every lab: "Lab N of M", what kind of call this is, one
 // sentence, and the strip. Once an example is open the learner has read it,
@@ -18,15 +9,15 @@ function scrollerOf(node) {
 export default function LabIntro({ labId, compact = false }) {
   const lab = labFor(labId);
   const rootRef = useRef(null);
+  const { toTop } = useFollow();
 
   // The cards and an open example are two views in one scroller, and this is
   // the first thing in both. Whichever view just appeared starts at its top,
   // so a card picked from far down the list opens on its title and its main
   // action, and "All examples" lands back on the lab's opening.
   useBrowserLayoutEffect(() => {
-    const scroller = scrollerOf(rootRef.current);
-    if (scroller && scroller.scrollTop !== 0) scroller.scrollTop = 0;
-  }, [compact]);
+    toTop(rootRef.current);
+  }, [compact, toTop]);
 
   if (!lab) return null;
 

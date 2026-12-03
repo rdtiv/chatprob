@@ -217,6 +217,8 @@ kbd {
 .code-table-retry,
 .code-flow-loop-btn,
 .code-fence-copy,
+.code-fence-more,
+.new-below-pill,
 .lab-run-button.is-stop {
   display: inline-flex;
   align-items: center;
@@ -254,6 +256,8 @@ kbd {
   .code-table-retry:hover:not(:disabled),
   .code-flow-loop-btn:hover:not(:disabled),
   .code-fence-copy:hover:not(:disabled),
+  .code-fence-more:hover:not(:disabled),
+  .new-below-pill:hover:not(:disabled),
   .lab-run-button.is-stop:hover:not(:disabled) {
     background: var(--wash);
     border-color: var(--ink-3);
@@ -270,7 +274,9 @@ kbd {
 .code-reask-btn:active:not(:disabled),
 .code-table-retry:active:not(:disabled),
 .code-flow-loop-btn:active:not(:disabled),
-.code-fence-copy:active:not(:disabled) {
+.code-fence-copy:active:not(:disabled),
+.code-fence-more:active:not(:disabled),
+.new-below-pill:active:not(:disabled) {
   transform: translateY(1px);
 }
 
@@ -280,6 +286,7 @@ kbd {
 .code-table-retry,
 .code-flow-loop-btn,
 .code-fence-copy,
+.code-fence-more,
 .agent-trace-expand-all,
 .agent-tools-chip,
 .agent-retry-btn {

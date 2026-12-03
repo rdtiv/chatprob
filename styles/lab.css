@@ -252,8 +252,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 12px;
-  /* Room above and below when it is scrolled into view on opening. */
-  scroll-margin: 16px 0;
 }
 
 .lab-exact .request-echo-panel,
@@ -497,5 +495,86 @@
 
   .lab-next.is-compact .lab-next-bridge {
     display: none;
+  }
+}
+
+/* --- Scroll follow -------------------------------------------------------
+   The last two things inside every lab's scroller (components/
+   useStreamFollow.js). The first is space the hook reserves so a new turn
+   can reach the top of the view before its content exists; the second docks
+   the "New below" pill to the bottom edge of the visible area. Both are
+   zero-height, so they add nothing to a page at rest. */
+
+.follow-pad {
+  flex: none;
+  height: 0;
+  pointer-events: none;
+  /* The reduced-motion reset in base.css gives every element a 0.01ms
+     transition, which would leave this at its old height for one frame: the
+     jump that follows would then be cut short. It must resize at once. */
+  transition-property: none;
+}
+
+.new-below-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  flex: none;
+  height: 0;
+  pointer-events: none;
+}
+
+/* The pill's own band along the bottom of the visible area. It is opaque and
+   as wide as the view, so nothing the reader can see is underneath the
+   button. The three lengths are measured in FollowTail; the height matches
+   FOLLOW.PILL_BAND in lib/scrollFollow.js. */
+.new-below-band {
+  position: absolute;
+  left: var(--band-left, 0px);
+  bottom: var(--band-drop, 0px);
+  box-sizing: border-box;
+  width: var(--band-width, 100%);
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  pointer-events: auto;
+}
+
+/* While the band is showing, a control reached with Tab is scrolled into view
+   above it, not behind it: the band's 60px and a little air. */
+[data-new-below] :where(a, button, input, select, textarea, summary, pre, [tabindex]):not(.new-below-pill) {
+  scroll-margin-bottom: 72px;
+}
+
+/* These scrollers space their children with a 16px gap; cancel it so the
+   two zero-height items do not lengthen the page. */
+.decision-workbench > .follow-pad,
+.decision-workbench > .new-below-dock,
+.agent-workbench > .follow-pad,
+.agent-workbench > .new-below-dock {
+  margin-top: -16px;
+}
+
+.new-below-pill {
+  pointer-events: auto;
+  min-height: 40px;
+  border-color: var(--line-2);
+  color: var(--ink);
+  animation: new-below-in var(--dur-2, 180ms) var(--ease);
+}
+
+@keyframes new-below-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (pointer: coarse) {
+  .new-below-pill {
+    min-height: 44px;
   }
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { FollowProvider, FollowTail, useStreamFollow } from './useStreamFollow';
 import { AGENT_SCENARIOS, AGENT_STEP_OPTIONS, agentChangeChips } from '../lib/agentScenarios';
 import { AGENT_TOOL_DOCS } from '../lib/agentTools';
 import {
@@ -387,6 +388,15 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
   const prevResetSignal = useRef(resetSignal);
   const stepRefs = useRef({});
 
+  // Scrolling goes through the shared follow (lib/scrollFollow.js): the row
+  // with the run button (and Stop) is anchored under the header when a run
+  // starts, so the trail has the whole screen; the trail is followed a
+  // little at a time once it outgrows the view (steps are short rows, so a
+  // hop per step would hide the one before), and the final answer is one hop
+  // to its heading.
+  const rootRef = useRef(null);
+  const follow = useStreamFollow(rootRef, { live: session.status === 'running' });
+
   const abortActive = useCallback(() => {
     if (abortRef.current) {
       abortRef.current.abort();
@@ -520,10 +530,7 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
 
   const focusStepFromBar = (stepNum) => {
     setExpandedSteps((prev) => ({ ...prev, [stepNum]: true }));
-    const node = stepRefs.current[stepNum];
-    if (node && typeof node.scrollIntoView === 'function') {
-      node.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
+    follow.reveal(stepRefs.current[stepNum], 'nearest');
   };
 
   const allExpanded = session.steps.length > 0 && session.steps.every((s) => Boolean(expandedSteps[s.step]));
@@ -554,14 +561,15 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
     : null;
 
   return (
-    <div className="agent-workbench" aria-label="Agent lab" aria-busy={running}>
+    <div ref={rootRef} className="agent-workbench" aria-label="Agent lab" aria-busy={running}>
+      <FollowProvider value={follow.api}>
       {session.view === 'picker' ? (
         <>
           <LabIntro labId="agent" />
           <ExampleCards examples={EXAMPLE_CARDS} onPick={handlePickScenario} />
         </>
       ) : (
-        <section className="agent-task-section">
+        <section className="agent-task-section" data-follow-edge="">
           <LabIntro labId="agent" compact />
           <LabCrumb onBack={handleBackToPicker} index={scenarioIndex} total={AGENT_SCENARIOS.length}>
             <button
@@ -597,7 +605,7 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
               placeholder="Ask the agent to look into an account, an order, the returns log, or a policy…"
             />
 
-            <div className="agent-task-controls">
+            <div className="agent-task-controls" data-follow-anchor="">
               <div className="agent-step-cap" role="group" aria-label="Step limit">
                 <span className="agent-step-cap-label">Step limit</span>
                 <div className="agent-step-cap-pills">
@@ -846,7 +854,7 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
           )}
 
           {session.answer && (
-            <section className="agent-answer-card" aria-label="Final answer">
+            <section className="agent-answer-card" aria-label="Final answer" data-follow-stage="">
               <header className="agent-answer-head">
                 <h2 className="agent-answer-title">Final answer</h2>
                 <span className={`agent-answer-pill ${session.answer.truncatedByCap ? 'is-capped' : ''}`}>
@@ -925,6 +933,8 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
         </section>
       )}
       <NextLab labId="agent" onOpenLab={onOpenLab} onHome={onHome} />
+      <FollowTail {...follow.tail} />
+      </FollowProvider>
     </div>
   );
 }

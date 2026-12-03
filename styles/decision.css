@@ -57,6 +57,10 @@
   flex: 0 1 auto;
 }
 
+.decision-ticket-hint.is-held {
+  visibility: hidden;
+}
+
 .decision-ticket-hint {
   margin: 0 0 0 auto;
   flex: 1 1 auto;
@@ -190,6 +194,15 @@
 
 .decision-speed {
   margin-top: 0;
+}
+
+/* The receipt and the speed line, with their room held while the run is in
+   flight (one line each on a wide screen). The phone value is further down. */
+.decision-result-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 57px;
 }
 
 .decision-key-note code {
@@ -406,6 +419,11 @@
 }
 
 @media (max-width: 860px) {
+  /* The receipt and the speed line each wrap to two lines here. */
+  .decision-result-slot {
+    min-height: 97px;
+  }
+
   .decision-workbench {
     padding-top: 28px;
     padding-bottom: max(56px, env(safe-area-inset-bottom));

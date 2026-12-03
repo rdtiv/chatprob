@@ -1,4 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { FollowProvider, FollowTail, useStreamFollow } from './useStreamFollow';
 import { SEVERITY_MAX } from '../lib/triageFixture';
 import { DECISION_SCENARIOS, applyScenarioChange, getScenario, resolveScenarioState } from '../lib/decisionScenarios';
 import {
@@ -105,7 +106,7 @@ const QUESTION_TYPE_LABELS = {
   boolean: 'Yes or no',
 };
 
-function QuestionCard({ question, answer, confidence }) {
+function QuestionCard({ question, answer, confidence, followEdge = false }) {
   const rows = answerRows(question, answer);
   const scoreMax = Array.isArray(question.criteria) ? question.criteria.length - 1 : 0;
   const scoreNote = answer?.type === 'score'
@@ -113,7 +114,7 @@ function QuestionCard({ question, answer, confidence }) {
     : null;
 
   return (
-    <article className="decision-card">
+    <article className="decision-card" data-follow-edge={followEdge ? '' : undefined}>
       <header className="decision-card-head">
         <h3>{question.label}</h3>
         <span className="decision-type">{QUESTION_TYPE_LABELS[question.type] || question.type}</span>
@@ -466,6 +467,11 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
   const showHint = session.status === 'ready' && result && scenario;
   const loading = session.status === 'loading';
 
+  // Score it (or a chip) brings the button and the result under the header
+  // once; the answers then fill in place (lib/scrollFollow.js).
+  const rootRef = useRef(null);
+  const follow = useStreamFollow(rootRef, { live: loading });
+
   // One field of the example changes and the new text is scored straight away.
   const applyChange = (changeId) => {
     if (!scenario || !ticket || loading) return;
@@ -477,6 +483,7 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
 
   return (
     <div
+      ref={rootRef}
       className="decision-workbench"
       id="mode-panel-decision"
       role="tabpanel"
@@ -484,21 +491,31 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
       hidden={hidden}
       aria-busy={session.status === 'loading'}
     >
+      <FollowProvider value={follow.api}>
       {!open ? (
         <>
           <LabIntro labId="decide" />
           <ExampleCards examples={EXAMPLE_CARDS} onPick={pick} />
         </>
       ) : (
-        <div className="decision-expand" key={scenario.id}>
+        // For the "New below" pill: a scored example ends at its last chip,
+        // not at the next-lab card under it.
+        <div className="decision-expand" key={scenario.id} data-follow-end={result ? '' : undefined}>
           <LabIntro labId="decide" compact />
           <LabCrumb onBack={reset} index={scenarioIndex} total={DECISION_SCENARIOS.length} />
           <ExampleHead title={scenario.cardTitle} blurb={scenario.blurb} />
           <section className="decision-card" aria-label={SURFACE_LABEL[scenario.surface] || 'Example'}>
             <header className="decision-card-head decision-ticket-head">
               <h3>{SURFACE_LABEL[scenario.surface] || 'Example'}</h3>
-              {showHint && (
-                <p className="decision-ticket-hint">{scenario.editHint}</p>
+              {/* Held (hidden) from the moment a run starts, so the line it
+                  takes on a phone is already there when the result lands. */}
+              {(showHint || loading) && (
+                <p
+                  className={`decision-ticket-hint${showHint ? '' : ' is-held'}`}
+                  aria-hidden={showHint ? undefined : 'true'}
+                >
+                  {scenario.editHint}
+                </p>
               )}
             </header>
             <ScenarioFields
@@ -510,7 +527,7 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
             />
           </section>
 
-          <div className="lab-actions decision-run">
+          <div className="lab-actions decision-run" data-follow-anchor="">
             <RunButton
               labels={RUN_LABELS.decide}
               state={loading ? 'busy' : result ? 'again' : 'idle'}
@@ -519,31 +536,41 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
             />
           </div>
 
-          {error && (
-            <p className="decision-error" role="alert">{error}</p>
+          {/* The receipt and the speed line arrive after the cards below are
+              already on screen. Their room is held from the moment the run
+              starts, so the cards do not move when the answer lands. */}
+          {(loading || result || error) && (
+            <div className="decision-result-slot" data-follow-edge="">
+              {error && (
+                <p className="decision-error" role="alert">{error}</p>
+              )}
+              {result && (
+                <Receipt
+                  className="decision-result-meta"
+                  model={result.model}
+                  time={elapsed}
+                  tokens={tokensLabel}
+                  cost={costLabel ? `${costLabel}${result.cost.source === 'reported' ? '' : ' at list price'}` : null}
+                />
+              )}
+              {speedLine && (
+                <p className="decision-note decision-speed">{speedLine}</p>
+              )}
+            </div>
           )}
 
-          {result && (
-            <Receipt
-              className="decision-result-meta"
-              model={result.model}
-              time={elapsed}
-              tokens={tokensLabel}
-              cost={costLabel ? `${costLabel}${result.cost.source === 'reported' ? '' : ' at list price'}` : null}
-            />
-          )}
-
-          {speedLine && (
-            <p className="decision-note decision-speed">{speedLine}</p>
-          )}
-
+          {/* The answers fill these cards in place, all at once. The result
+              is the receipt and the first card: "New below" means the first
+              answer is out of sight, and it leads to where the result starts,
+              not to the end of the page. An error has only the slot above. */}
           <div className="decision-questions">
-            {Object.entries(scenario.questions).map(([id, question]) => (
+            {Object.entries(scenario.questions).map(([id, question], index) => (
               <QuestionCard
                 key={id}
                 question={question}
                 answer={result?.answers?.[id]}
                 confidence={result?.confidence?.[id]}
+                followEdge={index === 0 && (loading || Boolean(result)) && !error}
               />
             ))}
           </div>
@@ -631,6 +658,8 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
         </div>
       )}
       <NextLab labId="decide" onOpenLab={onOpenLab} onHome={onHome} />
+      <FollowTail {...follow.tail} />
+      </FollowProvider>
     </div>
   );
 });
