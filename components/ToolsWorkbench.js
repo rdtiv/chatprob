@@ -32,6 +32,8 @@ import {
   toldCaption,
   lookupBadge,
   lookupCaption,
+  requestLineParts,
+  sameRequestLine,
   lookupDurationMs,
   lookupNotes,
   lookupStatus,
@@ -391,6 +393,8 @@ const ToolsWorkbench = forwardRef(function ToolsWorkbench({ hidden = false, onDi
                         badge={lookupBadge(result)}
                         status={lookupStatus(result)}
                         request={result.request ?? null}
+                        requestParts={requestLineParts(result.request)}
+                        requestNote={index === 0 ? sameRequestLine(result) : null}
                         note={lookupNotes(run.toolResults)[index]}
                       />
                     ))}

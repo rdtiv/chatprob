@@ -48,7 +48,12 @@ export function ToolCallCard({ call, badge = CALL_BADGE, samples = null, note = 
   );
 }
 
-export function ToolResultCard({ result, badge = RESULT_BADGE, status = null, request = null, note = null }) {
+// `request` is the literal line our server sent. `requestParts`, when given,
+// is that same line cut at its blank ({ before, blank, after }), so the blank
+// can be marked; `requestNote` is one line about the request.
+export function ToolResultCard({
+  result, badge = RESULT_BADGE, status = null, request = null, requestParts = null, requestNote = null, note = null,
+}) {
   const duration = formatDurationMs(result.durationMs);
   return (
     <div className={`tool-card is-result${result.ok ? '' : ' is-error'}`}>
@@ -59,7 +64,14 @@ export function ToolResultCard({ result, badge = RESULT_BADGE, status = null, re
           {duration ? ` · ${duration}` : ''}
         </span>
       </div>
-      {request && <pre className="tool-code tool-request-line">{request}</pre>}
+      {request && (
+        <pre className="tool-code tool-request-line">
+          {requestParts ? (
+            <>{requestParts.before}<mark className="request-blank">{requestParts.blank}</mark>{requestParts.after}</>
+          ) : request}
+        </pre>
+      )}
+      {request && requestNote && <p className="tool-card-note tool-request-note">{requestNote}</p>}
       <pre className="tool-code">{result.content}</pre>
       {note && <p className="tool-card-note">{note}</p>}
     </div>
