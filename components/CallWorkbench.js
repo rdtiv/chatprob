@@ -19,6 +19,7 @@ import {
   MADE_UP_NOTE,
   WAITING_LINE,
   addResponse,
+  blankWidth,
   callChanges,
   compareResponses,
   dataRows,
@@ -37,6 +38,7 @@ import {
   responseNote,
   runFailed,
   runReceipt,
+  staleNote,
   startRun,
   statusLine,
   takeaways,
@@ -202,13 +204,15 @@ const CallWorkbench = forwardRef(function CallWorkbench({ hidden = false, onDirt
     setRun(null);
   };
 
-  // `next` carries what a chip has just changed: the state update has not
-  // landed yet, so the chip hands the new blank over.
+  // `next` carries what a chip wants in the blank. The blank only changes
+  // if the request really starts: a press the guard turns away leaves the
+  // blank and the response on screen saying the same thing.
   const [allowStart] = useState(() => createStartGuard());
   const send = async (next = null) => {
     if (!example || loading) return;
     if (!allowStart()) return;
     const sending = next?.value ?? value;
+    if (next) setValue(sending);
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -242,16 +246,22 @@ const CallWorkbench = forwardRef(function CallWorkbench({ hidden = false, onDirt
       onOpenLab(change.lab);
       return;
     }
-    setValue(change.value);
     send({ value: change.value });
   };
 
   // Send (or a chip) brings the request and the place its response lands
-  // under the header once (lib/scrollFollow.js).
+  // under the header once (lib/scrollFollow.js). While a request is out, the
+  // newest content is the request itself, so a first response landing ahead
+  // of a second one moves nothing; once the run is over it is the response,
+  // and anything left below the fold gets the "New below" pill.
   const rootRef = useRef(null);
   const follow = useStreamFollow(rootRef, { live: loading });
 
   const finished = run?.status === 'done';
+  // The blank was changed after the last send: the response on screen is
+  // for the old value, and says so.
+  const stale = staleNote(run, value);
+  const staleId = useId();
   const failed = runFailed(run);
   const compared = compareResponses(run);
   const learned = takeaways(run);
@@ -284,7 +294,7 @@ const CallWorkbench = forwardRef(function CallWorkbench({ hidden = false, onDirt
           <ExampleHead title={example.title} blurb={example.blurb} />
 
           <div className={`call-panes${twice ? ' is-twice' : ''}`} data-follow-anchor="">
-            <div className="call-send">
+            <div className="call-send" data-follow-edge={loading ? '' : undefined}>
               <section className="call-pane call-request" aria-label="You send">
                 <header className="call-pane-head">
                   <h3>You send</h3>
@@ -302,17 +312,22 @@ const CallWorkbench = forwardRef(function CallWorkbench({ hidden = false, onDirt
                     type="text"
                     value={value}
                     maxLength={CALL_VALUE_MAX}
-                    disabled={loading}
+                    // Read-only, not disabled, while the request is out: a
+                    // disabled field would drop the keyboard's focus.
+                    readOnly={loading}
                     aria-label={`${blank.blankLabel}: the blank in this request`}
+                    aria-describedby={stale ? staleId : undefined}
                     autoComplete="off"
                     autoCapitalize="off"
                     autoCorrect="off"
                     spellCheck={false}
                     enterKeyHint="send"
-                    style={{ width: `calc(${Math.max(Array.from(value).length, 6) + 1}ch + 14px)` }}
+                    style={{ width: `calc(${blankWidth(value)}ch + 14px)` }}
                     onChange={(event) => setValue(event.target.value)}
                     onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
+                      // Enter that picks a word from an input method's list
+                      // is still typing, not sending.
+                      if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) {
                         event.preventDefault();
                         send();
                       }
@@ -331,14 +346,14 @@ const CallWorkbench = forwardRef(function CallWorkbench({ hidden = false, onDirt
                   ))}
                 </dl>
                 <p className="call-pane-note">
-                  An address, plus the one blank this API accepts. Type over the highlighted blank to change it. There is nowhere to type a sentence.
+                  An address, plus the one blank this API accepts. Type over the highlighted blank to change it. There is no message box for a question, only this one blank.
                 </p>
               </section>
 
               <div className="lab-actions decision-run call-actions">
                 <RunButton
                   labels={twice ? TWICE_LABELS : RUN_LABELS.call}
-                  state={loading ? 'busy' : run ? 'again' : 'idle'}
+                  state={loading ? 'busy' : run && !stale ? 'again' : 'idle'}
                   onClick={() => send()}
                   disabled={loading}
                 />
@@ -354,7 +369,8 @@ const CallWorkbench = forwardRef(function CallWorkbench({ hidden = false, onDirt
               )}
             </div>
 
-            <div className="call-back" data-follow-edge="">
+            <div className={`call-back${stale ? ' is-stale' : ''}`} data-follow-edge={loading ? undefined : ''}>
+              {stale && <p id={staleId} className="call-stale">{stale}</p>}
               {panes.map((title, index) => (
                 <ResponsePane
                   key={title}

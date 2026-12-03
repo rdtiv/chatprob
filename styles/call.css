@@ -150,7 +150,7 @@ mark.request-blank {
   line-height: 1.4;
 }
 
-.call-blank:hover:not(:disabled) {
+.call-blank:hover:not(:read-only) {
   border-color: var(--accent-text);
 }
 
@@ -161,7 +161,7 @@ mark.request-blank {
   color: var(--ink);
 }
 
-.call-blank:disabled {
+.call-blank:read-only {
   opacity: 0.7;
 }
 
@@ -234,6 +234,27 @@ mark.request-blank {
 }
 
 /* --- Comes back ------------------------------------------------------------ */
+
+/* The blank was changed after the last send: the response is for the old
+   value. A dashed outline and one line say so. */
+.call-stale {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r-card);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.call-panes.is-twice .call-stale {
+  grid-column: 1 / -1;
+}
+
+.call-back.is-stale .call-pane {
+  border-style: dashed;
+  border-color: var(--line-2);
+}
 
 .call-waiting {
   margin: 0;
