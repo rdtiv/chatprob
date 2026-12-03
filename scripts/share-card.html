@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ChatProb share card (1200 × 630)</title>
+<!--
+  The picture a chat app or social site shows when someone shares a link to
+  chatprob.com. This file is the source; public/og-image.png is a screenshot
+  of it, taken by scripts/render-share-assets.mjs. Edit here, run the script,
+  and look at the new image before committing it.
+
+  Colours are the light values from styles/tokens.css. The fonts are the
+  site's: Newsreader for the headline, Geist for the rest. The lab names must
+  match the lab list in lib/coachCopy.js, in order (lib/siteMeta.test.js
+  checks). Keep everything at least 60px from each edge: some apps crop.
+-->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400&display=block">
+<style>
+  @font-face {
+    font-family: "Geist";
+    src: url("../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "Geist Mono";
+    src: url("../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: block;
+  }
+  :root {
+    --paper: #F5F3EC;
+    --ink: #1F1E1B;
+    --ink-2: #55524A;
+    --ink-3: #6F6B61;
+    --line-2: #D6D1C2;
+    --accent: #B4532E;
+    --accent-text: #A34826;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1200px; height: 630px; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Geist", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .card {
+    width: 1200px;
+    height: 630px;
+    padding: 68px 76px 64px;
+    display: flex;
+    flex-direction: column;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .brand svg { width: 40px; height: 40px; display: block; }
+  .headline {
+    margin-top: 62px;
+    font-family: "Newsreader", Georgia, serif;
+    font-optical-sizing: auto;
+    font-weight: 400;
+    font-size: 104px;
+    line-height: 1.02;
+    letter-spacing: -0.022em;
+  }
+  .support {
+    margin-top: 30px;
+    font-size: 32px;
+    line-height: 1.35;
+    color: var(--ink-2);
+  }
+  .foot {
+    margin-top: auto;
+    padding-top: 26px;
+    border-top: 2px solid var(--line-2);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 32px;
+  }
+  .labs {
+    display: flex;
+    gap: 28px;
+    list-style: none;
+    font-size: 26px;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .labs b {
+    margin-right: 8px;
+    font-family: "Geist Mono", ui-monospace, monospace;
+    font-size: 19px;
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+  .address {
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--accent-text);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">
+      <svg viewBox="0 0 22 22" aria-hidden="true">
+        <rect x="1" y="12" width="5" height="9" rx="1.5" fill="#A34826"/>
+        <rect x="8.5" y="5" width="5" height="16" rx="1.5" fill="#1F1E1B"/>
+        <rect x="16" y="9" width="5" height="12" rx="1.5" fill="#1F1E1B" opacity=".45"/>
+      </svg>
+      ChatProb
+    </div>
+    <h1 class="headline">See how AI works,<br>one call at a time.</h1>
+    <p class="support">Every lab sends a real request and shows exactly what comes back.</p>
+    <div class="foot">
+      <ol class="labs">
+        <li><b>1</b>Call</li>
+        <li><b>2</b>Generate</li>
+        <li><b>3</b>Tools</li>
+        <li><b>4</b>Decide</li>
+        <li><b>5</b>Analyze</li>
+        <li><b>6</b>Agent</li>
+      </ol>
+      <p class="address">chatprob.com</p>
+    </div>
+  </div>
+</body>
+</html>

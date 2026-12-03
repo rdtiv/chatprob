@@ -1,0 +1,21 @@
+{
+  "name": "ChatProb",
+  "short_name": "ChatProb",
+  "description": "Six short labs on how AI works: Call, Generate, Tools, Decide, Analyze, and Agent. Every lab sends a real request and shows exactly what comes back.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F3EC",
+  "theme_color": "#F5F3EC",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
