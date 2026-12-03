@@ -635,7 +635,7 @@
   }
 
   .sampling-button {
-    padding: 6px 9px;
+    padding: 5px 8px;
   }
 
   .header-nav-row .decision-reset {
@@ -643,7 +643,28 @@
     padding: 6px 9px;
   }
 
+  .header-subbar {
+    gap: 6px;
+    padding: 5px 12px;
+  }
+
   .legend-inline {
-    gap: 4px 10px;
+    gap: 4px 6px;
+    font-size: 11px;
+  }
+
+  .legend-item {
+    gap: 3px;
+  }
+
+  .legend-swatch {
+    width: 7px;
+    height: 7px;
+  }
+
+  .legend-inline .why-button {
+    margin-left: 0;
+    width: 24px;
+    height: 24px;
   }
 }

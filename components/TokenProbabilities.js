@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { buildFrozenSet, frozenRows, rawOdds, oddsAmongCandidates, nucleusMembership, nucleusUiVisible, formatPercent } from '../lib/resoftmax';
 import { TEMP_MIN, TEMP_MAX, TEMP_STEP, TOP_P_MIN, TOP_P_MAX, TOP_P_STEP } from '../lib/sampling';
 import { useSheetMode, useAnchoredSurface } from './useAnchoredSurface';
@@ -12,6 +13,7 @@ export default function TokenProbabilities({
   sampledTemperature,
   forkNote,
   alternativesUnavailable,
+  cardElRef,
   onDismiss,
   onMouseEnter,
   onMouseLeave,
@@ -19,6 +21,13 @@ export default function TokenProbabilities({
   onFocus,
 }) {
   const cardRef = useRef(null);
+  const setCardRef = useCallback((node) => {
+    cardRef.current = node;
+    if (cardElRef) cardElRef.current = node;
+  }, [cardElRef]);
+  const sliderIdPrefix = useId();
+  const tempInputId = `${sliderIdPrefix}-temperature`;
+  const topPInputId = `${sliderIdPrefix}-top-p`;
   const isSheet = useSheetMode();
   const [mode, setMode] = useState('raw');
   const { temperature, setTemperature, topP, setTopP, boring } = useSampling();
@@ -83,9 +92,9 @@ export default function TokenProbabilities({
     ? ''
     : ` Nucleus ${p.toFixed(2)} keeps ${keptCount} of ${rows.length}. A kept row might still be outside the real nucleus; a dimmed row is out.`;
 
-  return (
+  const card = (
     <div
-      ref={cardRef}
+      ref={setCardRef}
       className={`token-probabilities-card ${isSheet ? 'is-sheet' : 'is-popover'}${entered ? ' is-in' : ''}`}
       role="dialog"
       aria-label="What else the model considered"
@@ -95,19 +104,19 @@ export default function TokenProbabilities({
       onFocus={onFocus}
     >
       <div className="token-probabilities-header">
-        <h3 className="token-probabilities-title">What it considered</h3>
+        <div className="token-probabilities-header-top">
+          <h3 className="token-probabilities-title">What it considered</h3>
+          {isSheet && (
+            <button type="button" className="token-probabilities-sheet-close" aria-label="Close" onClick={onDismiss}>×</button>
+          )}
+        </div>
         <div className="token-probabilities-toggle" role="group" aria-label="Probability view">
           <button type="button" className={`token-probabilities-toggle-button${mode === 'raw' ? ' is-active' : ''}`} aria-pressed={mode === 'raw'} onClick={() => setMode('raw')}>Of all words</button>
           <button type="button" className={`token-probabilities-toggle-button${mode === 'among' ? ' is-active' : ''}`} aria-pressed={mode === 'among'} onClick={() => setMode('among')}>What-if: only these</button>
         </div>
-        {isSheet && (
-          <button type="button" className="token-probabilities-sheet-close" aria-label="Close" onClick={onDismiss}>×</button>
-        )}
       </div>
-      <ul
-        className="token-probabilities-list"
-        style={isSheet ? { minHeight: `${Math.min(frozenSet.candidates.length, 5) * 34}px` } : undefined} // 34px = sheet row min-height
-      >
+      <div className="token-probabilities-body">
+        <ul className="token-probabilities-list">
         {frozenSet.candidates.map((row, index) => (
           <CandidateRow
             key={row.token}
@@ -141,15 +150,16 @@ export default function TokenProbabilities({
       {forkNote && <p className="token-probabilities-fork-note">{forkNote}</p>}
       <p className="token-probabilities-note">{noteCopy}{nucleusBit}</p>
       {sampledLine && <p className="token-probabilities-sampled-line">{sampledLine}</p>}
+      </div>
       <div className="token-probabilities-live-sliders">
-        {/* On both surfaces. A wide window keeps the original 300px
-            is-popover (no grabber); the sheet is still phone-only. */}
+        {/* On both surfaces: wide windows keep is-popover (no grabber); the
+            bottom sheet is phone-only. */}
         <div className="token-probabilities-live-control">
-          <label className="token-probabilities-live-label" htmlFor="token-card-temperature">
+          <label className="token-probabilities-live-label" htmlFor={tempInputId}>
             Temp {t.toFixed(1)}{boring ? ' — locked' : ''}
           </label>
           <input
-            id="token-card-temperature"
+            id={tempInputId}
             className="token-probabilities-live-range"
             type="range"
             min={TEMP_MIN}
@@ -163,11 +173,11 @@ export default function TokenProbabilities({
           />
         </div>
         <div className="token-probabilities-live-control">
-          <label className="token-probabilities-live-label" htmlFor="token-card-top-p">
+          <label className="token-probabilities-live-label" htmlFor={topPInputId}>
             Top-p {p.toFixed(2)}
           </label>
           <input
-            id="token-card-top-p"
+            id={topPInputId}
             className="token-probabilities-live-range"
             type="range"
             min={TOP_P_MIN}
@@ -181,6 +191,11 @@ export default function TokenProbabilities({
       </div>
     </div>
   );
+
+  const portalRoot = typeof document !== 'undefined'
+    ? (document.querySelector('.app-shell') ?? document.body)
+    : null;
+  return portalRoot ? createPortal(card, portalRoot) : card;
 }
 
 function CandidateRow({ token, probability, isSampled, inNucleus, showNucleusUi }) {

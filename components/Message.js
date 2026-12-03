@@ -72,6 +72,7 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
   const hoverGenerationRef = useRef(0);
   const activeTokenElRef = useRef(null);
   const rootRef = useRef(null);
+  const cardElRef = useRef(null);
   const completionCount = Array.isArray(completions) ? completions.length : 0;
   const safeIndex = completionCount
     ? Math.min(Math.max(activeIndex, 0), completionCount - 1)
@@ -142,12 +143,16 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
   useEffect(() => {
     if (!hoveredToken) return undefined;
     const onDocPointerDown = (event) => {
-      // Interacting with the sampling surfaces must not dismiss a pinned card:
-      // adjusting temperature or top-p while watching the card's what-if IS the lesson.
+      // Interacting with the sampling surfaces or this message's own portaled
+      // token card must not dismiss the card: adjusting temperature or top-p
+      // while watching the card's what-if IS the lesson.
       if (event.target.closest('.sampling-panel, .sampling-button')) {
         return;
       }
-      const hit = event.target.closest('.token, .token-probabilities-card');
+      if (cardElRef.current?.contains(event.target)) {
+        return;
+      }
+      const hit = event.target.closest('.token');
       if (hit && rootRef.current?.contains(hit)) {
         return;
       }
@@ -155,6 +160,26 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
     };
     document.addEventListener('pointerdown', onDocPointerDown);
     return () => document.removeEventListener('pointerdown', onDocPointerDown);
+  }, [hoveredToken, closeCard]);
+
+  // Because the card portals outside the lab's scroll container, close it as
+  // soon as the lab panel becomes hidden (tab switch, stepper, or Back/Forward).
+  useEffect(() => {
+    if (!hoveredToken) return undefined;
+    const panel = rootRef.current?.closest('[role="tabpanel"]');
+    if (panel?.hidden) {
+      closeCard();
+      return undefined;
+    }
+    const observer = panel && typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(() => { if (panel.hidden) closeCard(); })
+      : null;
+    observer?.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+    window.addEventListener('popstate', closeCard);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('popstate', closeCard);
+    };
   }, [hoveredToken, closeCard]);
 
   useEffect(() => {
@@ -597,6 +622,7 @@ function Message({ message, onSelect, messageIndex, coach = null, onCoachAdvance
             sampledTemperature={typeof message.sampledTemperature === 'number' ? message.sampledTemperature : null}
             forkNote={forkIndex >= 0 && hoveredToken.index === forkIndex ? forkNoteCopy : null}
             alternativesUnavailable={Boolean(completions?.[safeIndex]?.alternativesPruned)}
+            cardElRef={cardElRef}
             onDismiss={closeCard}
             onMouseEnter={handleCardMouseEnter}
             onMouseLeave={handleTokenMouseLeave}
