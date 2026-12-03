@@ -23,7 +23,7 @@ An agent is the tool call from lab 3, repeated. The model asks for a tool, our s
 3. Press **Run the agent**. Steps appear as they happen. A finished run has a headline such as "Finished in 3 steps using 3 tool calls" and a note such as "Conversation grew from 2 to 7 messages".
 4. Under **The trail of steps**, open a step. It shows what the model asked for, what our server returned, how many messages were sent, and the tokens and time for that step.
 5. Read **Final answer** against the trail. Every fact in the answer should be in a tool result.
-6. Under **Now change something**, press **Allow only 2 steps**. Our server stops the loop at the limit and asks the model to answer with what it has. A note under the answer begins "Step limit reached".
+6. Under **Now change something**, press **Allow only 2 steps**. Our server stops the loop at the limit and asks the model to answer with what it has. A note above the answer begins "Step limit reached".
 
 The other examples: **Is weather still holding Beacon's order?** mixes made-up records with real weather, so its answer can change from day to day. Its goal sets the order of the work: find the account, find the order still in transit and the city it is held in, and only then check the weather there. **Replace or refund Maya's clips?** needs the first step's answer before the second step can be asked. **Ask for an action it cannot take** tells the agent to refund a card and send an email. It has no tool for either, so the most it can honestly do is say so.
 

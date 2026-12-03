@@ -34,6 +34,8 @@ The receipt line reads `No model involved · status 200 in 94 ms · free`. Your 
 | `502` | The weather service our server asks did not answer properly. |
 | `503` | The weather key is not set on the server. |
 
+Next: [Generate](generate.md), lab 2 of 6, where a language model answers the question this program could not.
+
 ## For maintainers
 
 - **Routes.** `GET /api/call/weather?city=` and `GET /api/call/order?id=`, in `pages/api/call/`. Both hand the work to `lib/callApi.js`. Each takes one blank and no body.

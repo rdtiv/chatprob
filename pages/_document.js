@@ -4,7 +4,7 @@ import { Html, Head, Main, NextScript } from 'next/document'
 // drawn from the brand mark by scripts/render-share-assets.mjs.
 export default function Document() {
   return (
-    <Html>
+    <Html lang="en">
       <Head>
         <link rel="icon" href="/favicon.ico" sizes="32x32" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

@@ -112,7 +112,7 @@ The app saving the Generate conversation in the browser's `localStorage` and res
 
 ## presence penalty
 
-A flat amount subtracted from the logprob of any token that has already appeared in the reply, however many times. Sent as `presence_penalty`. This app's default is `0.45`, a slight lean against repetition. See [chapter 3](inside-chatprob.md#3-reshaping-the-odds).
+A flat amount subtracted from the raw score (the logit) of any token that has already appeared in the reply, however many times. Sent as `presence_penalty`. This app's default is `0.45`, a slight lean against repetition. See [chapter 3](inside-chatprob.md#3-reshaping-the-odds).
 
 ## probability
 

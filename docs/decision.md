@@ -32,6 +32,8 @@ The other examples are **Cancel my plan**, a ticket that is hard to read, **Part
 
 The Queue and Severity cards have a small **details** link that shows a second number, confidence. It measures how much one option stands out from the rest, and the lines ignore it.
 
+Next: [Analyze](code.md), lab 5 of 6, where the model writes a small program and our server runs it.
+
 ## For maintainers
 
 - **Route.** `POST /api/evaluate`, in `pages/api/evaluate.js`. The route kept its old name when the lab became Decide. It allows 30 seconds.

@@ -14,10 +14,10 @@ A language model is poor at arithmetic over many rows. It is good at writing a s
 | Stage | Title on screen | What happens |
 | --- | --- | --- |
 | 1 | Model writes code | The model gets your question, the column names, the category values and four sample rows. It writes one small function in TypeScript, a programming language. It never sees the full table. |
-| 2 | Server runs it | Our server runs that function on all 48 rows in a sandbox, a locked-down process with no network and no disk. The result comes back as JSON, for example `48 rows · 74 ms · no network or disk`. |
+| 2 | Server runs it | Our server runs that function on all 48 rows in a sandbox, a locked-down process with no network and no disk. The result comes back as JSON. A label on the card reads, for example, `48 rows · 74 ms · no network or disk`. |
 | 3 | Model explains | A second request gives the model only your question and that JSON. It writes a short write-up. |
 
-3. Read the note under the write-up. "Numbers checked against JSON" means our server found every number in the write-up in the result of stage 2 or in your question. It does not mean the sentences around the numbers are right.
+3. Read the label on the stage 3 card and the note under the write-up, which begins "Our check:". "Numbers checked against JSON" means our server found every number in the write-up in the result of stage 2 or in your question. It does not mean the sentences around the numbers are right.
 4. Open **See the exact request** to read both requests: the code request and the write-up request.
 5. A fourth card, Stage 4 **Your turn**, offers three chips, or press **Edit and ask again** to change the wording. Each new question runs all three stages again.
 
@@ -27,7 +27,7 @@ In one run of the first example, stage 2 returned `"maxWorkTime": 18.51`, and th
 
 Your run will produce different code. Compare the write-up with the JSON and the code each time.
 
-When the model does write a number that is in neither the JSON nor your question, our server throws the draft away and shows a plain table built from the JSON, marked "Draft replaced by our server".
+When the model does write a number that is in neither the JSON nor your question, our server throws the draft away and shows a plain table built from the JSON. The label on the card then reads "Draft replaced by our server".
 
 ## The four tables
 
@@ -35,10 +35,12 @@ When the model does write a number that is in neither the JSON nor your question
 | --- | --- | --- | --- |
 | A busy support week | `supportWeeks` | 48 | Which week jumped, and which queue takes the most work time per ticket? |
 | Who cancels, and when | `cancelCohorts` | 36 | Which month do people leave, and does the new plan leave faster? |
-| Returns over twelve weeks | `rmaLog` | 138 | What piled up in the return log, and did remakes and repeats move with it? |
+| Returns over twelve weeks | `returnsLog` | 138 | What piled up in the return log, and did remakes and repeats move with it? |
 | Weather we already stored | `weatherHistory` | 90 | What was the weather lately — and what is it right now? |
 
 Every row is made up. The last table is saved Denver weather, so "what is it right now?" is a question the table cannot answer, and a good write-up says so.
+
+Next: [Agent](agent.md), lab 6 of 6, the tool call from lab 3 repeated until the task is done.
 
 ## For maintainers
 

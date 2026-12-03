@@ -26,12 +26,13 @@ Every lab has the same parts: a one-sentence lesson, four examples to pick from,
 ### Read more
 
 - [Call](docs/call.md): one request to a program, no model involved.
-- [Inside ChatProb](docs/inside-chatprob.md): a guided walk through Generate in one sitting, from word-pieces to cost.
+- [Generate](docs/generate.md): a language model writes a reply one word-piece at a time.
+- [Inside ChatProb](docs/inside-chatprob.md): the long version of Generate, a guided walk in one sitting from word-pieces to cost.
 - [Tools](docs/tools.md): the model writes a request and our server runs it.
 - [Decide](docs/decision.md): a model that scores options and writes nothing.
 - [Analyze](docs/code.md): the model writes a small program and our server runs it on a saved table.
 - [Agent](docs/agent.md): the tool call from Tools, repeated until the task is done.
-- [Glossary](docs/glossary.md): every term, one plain sentence each.
+- [Glossary](docs/glossary.md): every term in plain words.
 
 ### What it looks like
 
@@ -98,7 +99,7 @@ The page talks to seven routes on our server. They live in `pages/api/`.
 | `GET /api/code-table?datasetId=support-weeks` | Analyze | Returns every row of one saved table, for **Look at the saved table**. |
 | `POST /api/agent` | Agent | Runs the loop: the model asks for tools, our server runs them, until the model answers or the step limit is reached. |
 
-The two `GET` routes under `/api/call` are the only ones you can open as a plain link. They limit how often one address may ask. That limit is a courtesy, not real protection; the comment headed "ABUSE LIMITS" in `lib/callApi.js` says what real protection would need.
+The three `GET` routes can be opened as a plain link: the two under `/api/call`, and `/api/code-table`. The two under `/api/call` limit how often one address may ask. That limit is a courtesy, not real protection; the comment headed "ABUSE LIMITS" in `lib/callApi.js` says what real protection would need.
 
 ## Tests, lint and build
 
