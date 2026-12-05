@@ -11,6 +11,7 @@ import ChangeSomething from './lab/ChangeSomething';
 import NextLab from './lab/NextLab';
 import { createStartGuard } from '../lib/startGuard';
 import { RUN_LABELS, queryForMode } from '../lib/coachCopy';
+import { rateLimitMessage } from '../lib/rateLimit';
 import {
   CALL_APIS,
   CALL_EXAMPLES,
@@ -130,7 +131,9 @@ function ResponsePane({ api, value, response, title, waiting, sending, paired = 
       {(kind === 'not-found' || kind === 'rejected' || kind === 'limited') && (
         <div className="call-said">
           <p className="call-said-label">The API said</p>
-          <p className="call-said-text">{response.body.error.message}</p>
+          <p className="call-said-text">
+            {response.body?.error?.message || rateLimitMessage({ retryAfter: response.retryAfter })}
+          </p>
         </div>
       )}
 
@@ -157,7 +160,12 @@ async function sendOnce(url, signal) {
       signal,
     });
     const raw = await reply.text();
-    return readResponse({ status: reply.status, raw, ms: performance.now() - startedAt });
+    return readResponse({
+      status: reply.status,
+      raw,
+      ms: performance.now() - startedAt,
+      retryAfter: reply.headers?.get?.('retry-after'),
+    });
   } catch (error) {
     if (signal.aborted || error?.name === 'AbortError') return null;
     return noResponse(performance.now() - startedAt);

@@ -1,5 +1,6 @@
 import { experimental_evaluate } from 'ai';
 import { runCannedEvaluation } from '../../lib/evaluateTriage';
+import { enforceRateLimit } from '../../lib/rateLimit';
 
 export const config = {
   maxDuration: 30,
@@ -18,6 +19,10 @@ export const config = {
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  if (!enforceRateLimit(req, res, 'evaluate')) {
+    return;
   }
 
   // Questions stay the allowlist for the situation id. A missing id and a

@@ -23,7 +23,7 @@ import {
   formatElapsed,
   speedVersusLlm,
 } from '../lib/decisionPlayground';
-import { plainRunError } from '../lib/toolsLab';
+import { readApiError } from '../lib/rateLimit';
 import {
   DECISION_BOOLEAN_NOTE,
   DECISION_THRESHOLD_NOTE,
@@ -453,14 +453,16 @@ const DecisionWorkbench = forwardRef(function DecisionWorkbench({ hidden = false
         body: JSON.stringify({ scenarioId: scenario.id, state: resolved.state }),
         signal: started.controller.signal,
       });
-      const data = await response.json().catch(() => ({}));
-      if (requestId !== requestRef.current) return;
       if (!response.ok) {
+        const message = await readApiError(response, 'Scoring failed. Try again.');
+        if (requestId !== requestRef.current) return;
         setResult(null);
         setSession(markRunFailed(started.session));
-        setError(plainRunError(data.error || 'Scoring failed. Try again.'));
+        setError(message);
         return;
       }
+      const data = await response.json().catch(() => ({}));
+      if (requestId !== requestRef.current) return;
       setResult(data);
       setSession((prev) => (
         prev.phase === 'scenario' && prev.scenarioId === scenario.id

@@ -17,6 +17,8 @@ import { buildOutboundMessages, KEEP_ALL, KEEP_TURNS_DEFAULT } from '../lib/cont
 import { knowledgeCutoff } from '../lib/modelFacts';
 import { formatTokenSummary, offeredTools, selectedReplyTokens } from '../lib/usage';
 import { plainRunError } from '../lib/toolsLab';
+import { readApiError } from '../lib/rateLimit';
+import { CHAT_MAX_MESSAGE_CHARS } from '../lib/chatTurn';
 import { needsCutoffNote, mentionsWeather } from '../lib/cutoffRelevance';
 import {
   COACH_TEXT_COLOR,
@@ -384,9 +386,9 @@ export default function ChatInterface() {
       });
 
       if (!response.ok) {
-        const errBody = await response.json().catch(() => ({}));
-        const err = new Error(plainRunError(errBody?.error) || 'Response was not ok');
-        err.userMessage = typeof errBody?.error === 'string' && errBody.error ? plainRunError(errBody.error) : null;
+        const message = await readApiError(response, null);
+        const err = new Error(message || 'Response was not ok');
+        err.userMessage = message;
         throw err;
       }
       const data = await response.json();
@@ -587,9 +589,9 @@ export default function ChatInterface() {
       });
 
       if (!response.ok || !response.body) {
-        const errBody = await response.json().catch(() => ({}));
-        if (typeof errBody?.error === 'string' && errBody.error) {
-          streamErrorMessage = plainRunError(errBody.error);
+        const message = await readApiError(response, null);
+        if (message) {
+          streamErrorMessage = message;
         }
         throw new Error(streamErrorMessage || 'Response was not ok');
       }
@@ -1237,6 +1239,7 @@ export default function ChatInterface() {
             <textarea
               ref={composerRef}
               rows={1}
+              maxLength={CHAT_MAX_MESSAGE_CHARS}
               value={currentMessage}
               onChange={(e) => {
                 if (isLoading) return;
