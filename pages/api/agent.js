@@ -4,6 +4,7 @@
 
 import { OpenAI } from 'openai';
 import { streamAgentRun, validateAgentBody } from '../../lib/agentRun';
+import { enforceRateLimit } from '../../lib/rateLimit';
 
 export const config = {
   maxDuration: 60,
@@ -12,6 +13,10 @@ export const config = {
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  if (!enforceRateLimit(req, res, 'agent')) {
+    return;
   }
 
   const checked = validateAgentBody(req.body);

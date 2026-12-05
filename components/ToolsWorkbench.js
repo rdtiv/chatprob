@@ -15,6 +15,7 @@ import NextLab from './lab/NextLab';
 import { createStartGuard } from '../lib/startGuard';
 import { readCodeStream } from '../lib/codeStream';
 import { RUN_LABELS } from '../lib/coachCopy';
+import { readApiError } from '../lib/rateLimit';
 import {
   NO_TOOL_LINE,
   SKIPPED_LINE,
@@ -39,7 +40,6 @@ import {
   lookupNotes,
   lookupStatus,
   answeringCaption,
-  plainRunError,
   shownExample,
   REQUEST_1_LABEL,
   REQUEST_2_LABEL,
@@ -211,8 +211,9 @@ const ToolsWorkbench = forwardRef(function ToolsWorkbench({ hidden = false, onDi
       });
       if (!current()) return;
       if (!response.ok || !response.body) {
-        const data = await response.json().catch(() => ({}));
-        update((value) => failRun(value, plainRunError(data.error) || 'The request failed. Try again.'));
+        const message = await readApiError(response, 'The request failed. Try again.');
+        if (!current()) return;
+        update((value) => failRun(value, message));
         return;
       }
       await readCodeStream(response.body, (event) => {

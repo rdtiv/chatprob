@@ -16,6 +16,7 @@ import {
 } from '../lib/agentSession';
 import { readAgentStream } from '../lib/agentStream';
 import { plainRunError } from '../lib/toolsLab';
+import { readApiError } from '../lib/rateLimit';
 import {
   describeStepBarLabel,
   describeStepHeadline,
@@ -446,13 +447,8 @@ export default function AgentWorkbench({ resetSignal = 0, onDirtyChange, onOpenL
       if (runIdRef.current !== myRunId) return;
 
       if (!response.ok) {
-        let message = 'The agent loop did not start. Try again.';
-        try {
-          const data = await response.json();
-          if (data?.error) message = plainRunError(data.error);
-        } catch {
-          // ignore non-JSON error
-        }
+        const message = await readApiError(response, 'The agent loop did not start. Try again.');
+        if (runIdRef.current !== myRunId) return;
         setSession((prev) => failAgentRun(prev, message));
         return;
       }

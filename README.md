@@ -99,7 +99,7 @@ The page talks to seven routes on our server. They live in `pages/api/`.
 | `GET /api/code-table?datasetId=support-weeks` | Analyze | Returns every row of one saved table, for **Look at the saved table**. |
 | `POST /api/agent` | Agent | Runs the loop: the model asks for tools, our server runs them, until the model answers or the step limit is reached. |
 
-The three `GET` routes can be opened as a plain link: the two under `/api/call`, and `/api/code-table`. The two under `/api/call` limit how often one address may ask. That limit is a courtesy, not real protection; the comment headed "ABUSE LIMITS" in `lib/callApi.js` says what real protection would need.
+The three `GET` routes can be opened as a plain link: the two under `/api/call`, and `/api/code-table`. Every route in `pages/api/` is rate limited per address across a 1-minute burst window and a 10-minute sustained window (defined in `lib/rateLimit.js`), returning HTTP `429` with `Retry-After` when a caller exceeds the pace. `POST /api/chat` also caps conversation length and message size and keeps the system prompt on the server.
 
 ## Tests, lint and build
 
@@ -191,7 +191,7 @@ The script needs a network connection for the heading font. `lib/siteMeta.test.j
 | `lib/` | Logic with no screen: copy, examples, request building, cost, the sandbox. Tests sit beside the code as `*.test.js`. |
 | `data/code/` | The four saved tables for Analyze, as CSV files |
 | `styles/` | Tokens first, then one stylesheet per area |
-| `scripts/` | The share-card renderer and three hand-run model checks |
+| `scripts/` | The share-card renderer, Vercel firewall rule sync (`scripts/sync-vercel-firewall.mjs`), and three hand-run model checks |
 | `public/` | The share card, the icons and the README pictures |
 | `docs/` | One page per lab, the Generate walkthrough and the glossary |
 
@@ -200,3 +200,10 @@ The script needs a network connection for the heading font. `lib/siteMeta.test.j
 The site runs on [Vercel](https://vercel.com). Set the same names from the table above in the project's environment settings. `OPENAI_API_KEY` and `WEATHER_API_KEY` are needed as written; Decide can use the project's gateway sign-in in place of `AI_GATEWAY_API_KEY`.
 
 Generate has to run on a plain Node function and call OpenAI directly. Other paths, such as an Edge function or the AI Gateway, do not pass along the per-token odds, and without them there is nothing to color.
+
+### Rate limiting
+
+Limits live as code constants in `lib/rateLimit.js` so guests (and small groups on shared Wi-Fi) can work through all six labs without interruption while automated scripts are stopped early. Two layers enforce the policy:
+
+1. **Vercel Firewall (edge).** Custom WAF rate-limiting rules count requests per IP before functions run, shared across instances within each edge region (on Vercel Pro, rate limiting is billed at $0.50 per 1M allowed requests after the included monthly allowance). Run `node scripts/sync-vercel-firewall.mjs` for a dry run, `--apply --log-only` to observe real traffic without blocking, or `--apply` to enforce HTTP `429` responses.
+2. **Server route guards (in-process backstop).** Each handler in `pages/api/` enforces burst and 10-minute sustained windows plus a per-instance global safety cap. On Vercel (`VERCEL` set), `x-vercel-forwarded-for` is trusted ahead of `x-forwarded-for`; outside Vercel, forwarded headers are only trustworthy behind a reverse proxy. For Call, `/api/call/weather` and `/api/call/order` share the edge `/api/call/` rule while keeping separate in-process counters in `lib/callApi.js`.

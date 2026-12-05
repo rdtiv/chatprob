@@ -2,7 +2,8 @@ import { OpenAI } from 'openai';
 import { clampTemperature, clampTopP, clampPresencePenalty, clampSeed } from '../../lib/sampling';
 import { getWeather, weatherRequestLine } from '../../lib/weather';
 import { buildUsage } from '../../lib/usage';
-import { runChatTurn, toApiMessages } from '../../lib/chatTurn';
+import { runChatTurn, validateChatMessages } from '../../lib/chatTurn';
+import { enforceRateLimit } from '../../lib/rateLimit';
 
 export const config = {
   maxDuration: 60,
@@ -34,15 +35,20 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  if (!enforceRateLimit(req, res, 'chat')) {
+    return;
+  }
+
   if (!process.env.OPENAI_API_KEY) {
     return res.status(500).json({ error: 'OPENAI_API_KEY is not set' });
   }
 
   try {
-    const apiMessages = toApiMessages(req.body?.messages);
-    if (apiMessages.length === 0) {
-      return res.status(400).json({ error: 'messages are required' });
+    const checked = validateChatMessages(req.body?.messages);
+    if (!checked.ok) {
+      return res.status(checked.status).json({ error: checked.error });
     }
+    const apiMessages = checked.messages;
 
     const openai = new OpenAI({
       apiKey: process.env.OPENAI_API_KEY,
@@ -53,11 +59,8 @@ export default async function handler(req, res) {
     const topP = clampTopP(req.body?.top_p);
     const presencePenalty = clampPresencePenalty(req.body?.presence_penalty);
     const seed = clampSeed(req.body?.seed);
-    const hasSystem = apiMessages.some((msg) => msg.role === 'system');
 
-    const sentMessages = hasSystem
-      ? apiMessages
-      : [{ role: 'system', content: VARIETY_SYSTEM_PROMPT }, ...apiMessages];
+    const sentMessages = [{ role: 'system', content: VARIETY_SYSTEM_PROMPT }, ...apiMessages];
 
     const wantsTools = req.body?.tools === true;
     const wantsStages = req.body?.stages === true;

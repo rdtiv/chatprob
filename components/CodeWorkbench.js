@@ -19,6 +19,7 @@ import { applyCodeEvent, readCodeStream, visibleTypeScript } from '../lib/codeSt
 import { formatElapsed } from '../lib/decisionPlayground';
 import { formatUsd, rateFor, turnCost } from '../lib/openaiRates';
 import { plainRunError } from '../lib/toolsLab';
+import { readApiError } from '../lib/rateLimit';
 import { formatTokenSummary } from '../lib/usage';
 import CodeAnswerBox from './CodeAnswerBox';
 import CodeFence from './CodeFence';
@@ -146,7 +147,7 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
     });
     try {
       const res = await fetch(`/api/code-table?datasetId=${encodeURIComponent(datasetId)}`);
-      if (!res.ok) throw new Error('Could not load the saved table.');
+      if (!res.ok) throw new Error(await readApiError(res, 'Could not load the saved table.'));
       const data = await res.json();
       setTableCache((current) => ({
         ...current,
@@ -346,8 +347,8 @@ const CodeWorkbench = forwardRef(function CodeWorkbench({ hidden = false, onDirt
       });
       if (requestId !== requestRef.current) return;
       if (!response.ok || !response.body) {
-        const data = await response.json().catch(() => ({}));
-        const msg = plainRunError(data.error || 'The model did not answer. Try again.');
+        const msg = await readApiError(response, 'The model did not answer. Try again.');
+        if (requestId !== requestRef.current) return;
         setSession(markRunFailed({
           ...started.session,
           turns: started.session.turns,
