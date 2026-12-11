@@ -246,16 +246,18 @@
 }
 
 .evals-model-pill {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 9px 11px;
+  padding: 9px 10px;
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
   background: var(--paper);
   text-align: left;
   cursor: pointer;
+  overflow: hidden;
   transition: border-color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease);
 }
 
@@ -294,8 +296,9 @@
 
 .evals-model-pill-meta {
   font-family: var(--font-mono);
-  font-size: var(--fs-xs);
+  font-size: 11px;
   line-height: 1.3;
+  letter-spacing: -0.02em;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

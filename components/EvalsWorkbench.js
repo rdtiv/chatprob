@@ -468,8 +468,11 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                     >
                       <span className="evals-model-pill-name">{model.label}</span>
                       <span className="evals-model-pill-family">{model.family}</span>
-                      <span className="evals-model-pill-meta">
-                        {formatEvalPriceTag(model)} per 1M
+                      <span
+                        className="evals-model-pill-meta"
+                        title={`${formatEvalPriceTag(model)} per 1M input/output tokens`}
+                      >
+                        {formatEvalPriceTag(model)} /1M
                       </span>
                     </button>
                   );
