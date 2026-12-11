@@ -325,6 +325,12 @@
   cursor: pointer;
 }
 
+.evals-stop-btn.is-compact {
+  height: 28px;
+  padding: 0 11px;
+  font-size: var(--fs-xs);
+}
+
 .evals-run-meta {
   margin: 0;
   font-size: var(--fs-xs);
@@ -357,8 +363,71 @@
 
 /* --- Scorecard matrix ---------------------------------------------------- */
 
+.evals-board-card {
+  padding: 16px 20px;
+  gap: 10px;
+}
+
 .evals-board-head {
-  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.evals-board-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.evals-board-top-bar h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  line-height: var(--lh-snug);
+}
+
+.evals-board-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.evals-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  color: var(--accent-text);
+}
+
+.evals-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: evals-live-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes evals-live-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evals-live-dot {
+    animation: none;
+  }
 }
 
 .evals-board-sub {
@@ -390,10 +459,10 @@
 
 .evals-board-row {
   display: grid;
-  grid-template-columns: minmax(136px, 1.35fr) repeat(var(--evals-case-count, 3), 84px) minmax(84px, 0.9fr) 60px 66px;
+  grid-template-columns: minmax(154px, 1.4fr) repeat(var(--evals-case-count, 3), 84px) minmax(78px, 0.8fr) 52px 56px;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 7px 12px;
   border-top: 1px solid var(--line);
   background: var(--surface);
 }
@@ -404,7 +473,7 @@
   font-size: var(--fs-xs);
   font-weight: 500;
   color: var(--ink-3);
-  padding: 10px 12px;
+  padding: 7px 12px;
 }
 
 .evals-cases-cells {

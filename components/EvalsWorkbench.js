@@ -140,6 +140,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
   const [session, setSession] = useState(() => initialEvalsSession());
   const scrollerRef = useRef(null);
   const runRowRef = useRef(null);
+  const inspectorRef = useRef(null);
   const abortRef = useRef(null);
   const runIdRef = useRef(0);
   const [allowStart] = useState(() => createStartGuard());
@@ -175,6 +176,22 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
     if (loading) return;
     setSession((prev) => selectEvalScenario(prev, id));
   }, [loading]);
+
+  const handleSelectCell = useCallback((modelId, caseId) => {
+    setSession((prev) => selectEvalCell(prev, modelId, caseId));
+    requestAnimationFrame(() => {
+      const el = inspectorRef.current;
+      const scroller = scrollerRef.current;
+      if (!el || !scroller) return;
+      const sBox = scroller.getBoundingClientRect();
+      const eBox = el.getBoundingClientRect();
+      const bottomClear = scroller.hasAttribute('data-new-below') ? 68 : 16;
+      const fullyClear = eBox.top >= sBox.top + 12 && eBox.bottom <= sBox.bottom - bottomClear;
+      if (!fullyClear) {
+        follow.reveal(el, scroller.hasAttribute('data-new-below') ? 'start' : 'nearest');
+      }
+    });
+  }, [follow]);
 
   const stopRun = useCallback(() => {
     abortRef.current?.abort();
@@ -514,15 +531,9 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
               </div>
             </section>
 
-            {session.error && (
-              <p className="decision-error" role="alert" data-follow-edge="">
+            {session.error && !hasRun && (
+              <p className="decision-error" role="alert" data-follow-anchor="" data-follow-edge="">
                 {session.error}
-              </p>
-            )}
-
-            {runBanner && (
-              <p className="evals-run-banner" data-follow-edge="">
-                {runBanner}
               </p>
             )}
 
@@ -531,33 +542,65 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
               <section
                 className="evals-card evals-board-card"
                 aria-label="Model scorecard"
-                data-follow-anchor="start"
+                data-follow-anchor=""
                 data-follow-edge=""
               >
-                <div className="evals-card-head evals-board-head">
-                  <div>
-                    <h2>Scorecard</h2>
-                    <p className="evals-board-sub">
-                      {loading
-                        ? 'Rows fill in as each model finishes. Tap any cell to inspect its reply and failing checks.'
-                        : 'Tap any cell to read the model’s exact reply and every check that passed or failed.'}
-                    </p>
+                <div className="evals-board-head">
+                  <div className="evals-board-top-bar">
+                    <div className="evals-board-title-row">
+                      <h2>Scorecard</h2>
+                      {variant && variant.id !== scenario.defaultVariantId && (
+                        <span className="evals-tag is-variant">{variant.label}</span>
+                      )}
+                      {loading && (
+                        <>
+                          <span className="evals-live-pill">
+                            <span className="evals-live-dot" aria-hidden="true" />
+                            {Object.keys(session.cells).length} of {totalCellsExpected} graded
+                          </span>
+                          <button
+                            type="button"
+                            className="evals-stop-btn is-compact"
+                            onClick={stopRun}
+                          >
+                            Stop run
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    <div className="evals-sort-group" role="group" aria-label="Sort models">
+                      <span className="evals-sort-label">Sort:</span>
+                      {SORT_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className={`evals-sort-btn${session.sortBy === opt.id ? ' is-active' : ''}`}
+                          aria-pressed={session.sortBy === opt.id}
+                          onClick={() => setSession((prev) => setEvalSort(prev, opt.id))}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="evals-sort-group" role="group" aria-label="Sort models">
-                    <span className="evals-sort-label">Sort:</span>
-                    {SORT_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        className={`evals-sort-btn${session.sortBy === opt.id ? ' is-active' : ''}`}
-                        aria-pressed={session.sortBy === opt.id}
-                        onClick={() => setSession((prev) => setEvalSort(prev, opt.id))}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
+                  <p className="evals-board-sub">
+                    {loading
+                      ? 'Rows fill in live as each model finishes. Tap any graded cell to inspect its reply.'
+                      : 'Tap any cell to read the model’s exact reply and every check that passed or failed.'}
+                  </p>
                 </div>
+
+                {session.error && (
+                  <p className="decision-error" role="alert">
+                    {session.error}
+                  </p>
+                )}
+
+                {runBanner && (
+                  <p className="evals-run-banner">
+                    {runBanner}
+                  </p>
+                )}
 
                 <div
                   className="evals-board"
@@ -620,7 +663,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                                   disabled={!cell}
                                   aria-pressed={isSelected}
                                   aria-label={`${model?.label ?? row.modelId}, Case ${idx + 1} (${c.shortLabel}): ${badge.aria}`}
-                                  onClick={() => setSession((prev) => selectEvalCell(prev, row.modelId, c.id))}
+                                  onClick={() => handleSelectCell(row.modelId, c.id)}
                                 >
                                   <span className="evals-cell-mobile-label">C{idx + 1}</span>
                                   <span className="evals-cell-status">{badge.text}</span>
@@ -673,7 +716,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
 
             {/* 4. Cell Inspector: exact reply + check-by-check grades */}
             {inspectedCell && (
-              <section className="evals-card evals-inspector" aria-label="Selected cell inspection" data-follow-edge="">
+              <section ref={inspectorRef} className="evals-card evals-inspector" aria-label="Selected cell inspection">
                 <div className="evals-inspector-head">
                   <div>
                     <p className="evals-inspector-eyebrow">
