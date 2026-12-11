@@ -103,6 +103,7 @@
 }
 
 .evals-case-preview {
+  min-width: 0;
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
@@ -138,6 +139,7 @@
   font-size: var(--fs-xs);
   line-height: 1.5;
   color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 
 /* --- Checks strip & watch-for -------------------------------------------- */
@@ -648,6 +650,7 @@
   font-size: var(--fs-xs);
   line-height: 1.5;
   color: var(--ink-2);
+  overflow-wrap: anywhere;
 }
 
 .evals-grade-list {
