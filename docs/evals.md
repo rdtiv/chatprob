@@ -8,23 +8,23 @@ One impressive reply tells you almost nothing about how a model holds up across 
 
 ## Try it
 
-1. Pick **Clean JSON from messy dock notes**. Read the prompt, the three short test cases, and the deterministic checks listed below them.
-2. Notice the eight models selected by default across Anthropic (Opus, Sonnet, Haiku), OpenAI, xAI Grok, Google Gemini (Hydrogen and Neon), and an open-weights Qwen model. Use the presets (**All 8**, **Anthropic 3**, **Provider spread**) or click individual model pills to narrow the set.
+1. Pick **Pull fields from warehouse notes**. Read the prompt, the three warehouse test cases, and the deterministic checks listed below them.
+2. Notice the eight models selected by default across Anthropic (Opus, Sonnet, Haiku), OpenAI, xAI Grok, Google Gemini (Hydrogen and Neon), and an open-weights Qwen model. Use the presets (**All 8 models**, **Anthropic ladder**, **Open & fast vs frontier**) or click individual model pills to narrow the set.
 3. Press **Run the eval**. Every model runs the same three test cases through the Vercel AI Gateway, and each cell fills in on the scorecard as it finishes.
-4. Click any cell in the scorecard to inspect the raw reply alongside every check that passed or failed. Sort the table by **Score**, **Fastest**, or **Cheapest** to see the tradeoff between accuracy, latency and spend.
-5. Open **See the exact request** to inspect the prompt, cases, model IDs and grader mode our server ran.
-6. Try **Now change something** to compare a looser prompt, a stricter check, or a different judge model on the rubric scenario.
+4. Click any cell in the scorecard to inspect the raw reply alongside every check that passed or failed. Sort the table by **Model order**, **Pass rate**, **Speed**, or **Cost** to see the tradeoff between accuracy, latency and spend.
+5. Open **See the exact request** to inspect the prompt, cases, model IDs, and judge prompt our server ran.
+6. Try **Now change something** to switch prompt variants, swap the judge model on the rubric scenario, or compare a different model preset.
 
 ## Four ways to grade a model
 
 | Example | Grader kind | What it teaches |
 | --- | --- | --- |
-| Clean JSON from messy dock notes | Code checks | Exact format, required keys, and field values checked by code. |
-| Follow the refund policy | Rule checks | Hard boundaries: caps, refusals, and required phrases on tricky cases. |
-| Stick to the provided facts | Grounding checks | Catching invented numbers and claims that never appeared in the source note. |
-| Judge a customer reply | Model judge | When a rubric needs a judge model, and why changing the judge can change the score. |
+| Pull fields from warehouse notes | Code checks | Exact JSON shape, carton math, quarantined units, and decoy-key resistance checked by code. |
+| Follow the refund rule | Rule checks | Interacting policy rules: exact $150 exposure math, custom-cut exceptions, rule precedence, and spoofed overrides. |
+| Answer only from the table | Grounding checks | Weighted rates, multi-row aggregation, and honest abstention when order-level granularity is missing. |
+| Grade an open-ended reply | Code + Judge model | Combining deterministic checks with a judge model, and watching how swapping the judge shifts scores. |
 
-Code checks are fast, free, and repeatable. A judge model is flexible enough to grade tone and clarity, but it adds latency, cost, and its own bias.
+Code checks are fast, free, and repeatable. A judge model is flexible enough to grade tone and clarity, but it adds latency, cost, and its own bias (including self-preference bias when a judge grades its own replies).
 
 ## The eight models
 
@@ -41,9 +41,10 @@ All eight models run through the Vercel AI Gateway on the server (`lib/evalsCata
 
 ## For maintainers
 
-- **Route.** `POST /api/evals` streams one NDJSON event per line: `meta`, `cell` (as each model/case pair finishes and is graded), and `done` (final totals and ranked summaries).
-- **What the page sends.** Only IDs: `scenarioId`, `modelIds`, `variantId` and `judgeModelId`. Custom prompts, cases or rubrics are refused with status `400` so the route cannot be used as an open proxy.
-- **Gateway auth.** Uses the Vercel AI SDK (`ai`) and `@ai-sdk/gateway` with `AI_GATEWAY_API_KEY`, or Vercel OIDC (`VERCEL_OIDC_TOKEN`) on Vercel. Every call passes `zeroDataRetention: true`.
-- **Logic.** `lib/evalsCatalog.js` holds the verified model list, presets and pricing; `lib/evalsScenarios.js` holds the four scenarios, prompt variants, deterministic graders and judge rubric parser; `lib/evalsRun.js` orchestrates bounded-concurrency runs; `lib/evalsSession.js` holds client reducer state and NDJSON parsing.
+- **Route.** `POST /api/evals` streams one NDJSON event per line: `start` (scenario, models, and exact request), `cell` (as each model/case pair finishes and is graded), `model_done` (per-model rollup once all cases for that model finish), `done` (final totals, plus `partial` / `timedOut` if the 50 s run deadline fires), and `error` (on invalid input or stream failure).
+- **What the page sends.** Only allowlisted IDs: `scenarioId`, `variantId`, and `modelIds`. Judge selection is driven by `variantId` rather than a client-supplied model field. Unknown fields (including `judgeModelId`) and custom prompts, cases, or rubrics are refused with status `400` so the route cannot be used as an open proxy.
+- **Rate limits.** Enforces both the per-request edge/app policy (`RATE_LIMITS.evals`) and an app-layer upstream call budget (`EVALS_CALL_POLICY`) weighted by planned model + judge calls.
+- **Gateway auth.** Uses the Vercel AI SDK (`ai`, whose bundled gateway routes `"provider/model"` IDs) with `AI_GATEWAY_API_KEY`, or Vercel OIDC (`VERCEL_OIDC_TOKEN`) on Vercel. Every call passes `zeroDataRetention: true`.
+- **Logic.** `lib/evalsCatalog.js` holds the verified model list, presets and pricing; `lib/evalsScenarios.js` holds the four scenarios, prompt variants, deterministic graders and judge rubric parser; `lib/evalsRun.js` orchestrates bounded-concurrency runs with a run-level deadline; `lib/evalsSession.js` holds client reducer state and NDJSON parsing.
 - **Screen and styles.** `components/EvalsWorkbench.js` and `styles/evals.css`.
 - **Tests.** `lib/evalsScenarios.test.js`, `lib/evalsRun.test.js` and `lib/evalsSession.test.js`.

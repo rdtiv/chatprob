@@ -69,7 +69,9 @@ function liveModelSummary(modelId, cases, cells, settledSummary) {
     .map((c) => cells[cellKey(modelId, c.id)])
     .filter(Boolean);
   const okCells = bucket.filter((c) => c.ok);
-  const passedCases = bucket.filter((c) => c.ok && c.passed).length;
+  const gradedCells = bucket.filter((c) => c.ok && typeof c.passed === 'boolean');
+  const passedCases = gradedCells.filter((c) => c.passed === true).length;
+  const errorCases = bucket.length - gradedCells.length;
   const passedChecks = bucket.reduce((sum, c) => sum + (c.passedChecks ?? 0), 0);
   const totalChecks = bucket.reduce((sum, c) => sum + (c.totalChecks ?? 0), 0);
   const avgMs = okCells.length > 0
@@ -79,11 +81,17 @@ function liveModelSummary(modelId, cases, cells, settledSummary) {
   const totalCostUsd = costCells.length > 0
     ? Math.round(costCells.reduce((sum, c) => sum + c.cost.usd, 0) * 1e12) / 1e12
     : null;
+  const judgeCostCells = bucket.filter((c) => c.judge?.cost && typeof c.judge.cost.usd === 'number');
+  const judgeCostUsd = judgeCostCells.length > 0
+    ? Math.round(judgeCostCells.reduce((sum, c) => sum + c.judge.cost.usd, 0) * 1e12) / 1e12
+    : null;
 
   return {
     modelId,
     settled: false,
     completedCases: bucket.length,
+    gradedCases: gradedCells.length,
+    errorCases,
     passedCases,
     totalCases: cases.length,
     passedChecks,
@@ -91,17 +99,27 @@ function liveModelSummary(modelId, cases, cells, settledSummary) {
     failedCells: bucket.filter((c) => !c.ok).length,
     avgMs,
     totalCostUsd,
+    judgeCostUsd,
   };
 }
 
-function cellBadge(cell) {
-  if (!cell) return { kind: 'pending', text: '…', aria: 'Waiting for model reply' };
-  if (!cell.ok) return { kind: 'error', text: 'Error', aria: 'Model call failed' };
+function cellBadge(cell, isRunning) {
+  if (!cell) {
+    if (isRunning) return { kind: 'pending', text: '…', aria: 'Waiting for model reply' };
+    return { kind: 'skipped', text: '—', aria: 'Not run' };
+  }
+  if (!cell.ok) return { kind: 'error', text: 'Error', aria: 'Model call failed, not graded' };
+  if (cell.passed === null) {
+    return {
+      kind: 'ungraded',
+      text: `${cell.passedChecks}/${cell.totalChecks}*`,
+      aria: `Passed ${cell.passedChecks} of ${cell.totalChecks} code checks; judge grade unavailable`,
+    };
+  }
   if (cell.passed) {
     return {
       kind: 'pass',
       text: `✓ ${cell.passedChecks}/${cell.totalChecks}`,
-      short: 'Pass',
       aria: `Passed ${cell.passedChecks} of ${cell.totalChecks} checks`,
     };
   }
@@ -109,7 +127,6 @@ function cellBadge(cell) {
   return {
     kind,
     text: `${cell.passedChecks}/${cell.totalChecks}`,
-    short: `${cell.passedChecks}/${cell.totalChecks}`,
     aria: `Passed ${cell.passedChecks} of ${cell.totalChecks} checks`,
   };
 }
@@ -120,6 +137,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
 ) {
   const [session, setSession] = useState(() => initialEvalsSession());
   const scrollerRef = useRef(null);
+  const runRowRef = useRef(null);
   const abortRef = useRef(null);
   const runIdRef = useRef(0);
   const [allowStart] = useState(() => createStartGuard());
@@ -160,7 +178,11 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
     abortRef.current?.abort();
     abortRef.current = null;
     runIdRef.current += 1;
-    setSession((prev) => stopEvalRun(prev));
+    setSession((prev) => stopEvalRun(prev, 'user'));
+    // Stop button unmounts as soon as loading flips false; return keyboard focus to Run.
+    requestAnimationFrame(() => {
+      runRowRef.current?.querySelector('.lab-run-button')?.focus();
+    });
   }, []);
 
   const startRun = useCallback(async (overrides = {}) => {
@@ -215,11 +237,13 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
       );
 
       if (runIdRef.current !== runId) return;
-      setSession((prev) => (prev.status === 'running' ? stopEvalRun(prev) : prev));
+      // If the stream closed without a final `done` or `error` event (e.g.
+      // server cutoff or dropped connection), surface an explicit timeout notice.
+      setSession((prev) => (prev.status === 'running' ? stopEvalRun(prev, 'truncated') : prev));
     } catch (error) {
       if (runIdRef.current !== runId) return;
       if (controller.signal.aborted || error?.name === 'AbortError') {
-        setSession((prev) => stopEvalRun(prev));
+        setSession((prev) => stopEvalRun(prev, 'user'));
         return;
       }
       setSession((prev) => failEvalRun(prev, 'Could not reach the eval route. Try again.'));
@@ -253,11 +277,42 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
 
   const takeaway = useMemo(() => {
     if (!scenario || session.status !== 'done') return null;
-    const settled = session.runModels
-      .map((id) => session.summaries[id])
-      .filter(Boolean);
-    return summarizeEvalRun(scenario, settled);
-  }, [scenario, session.status, session.runModels, session.summaries]);
+    const summaries = session.runModels.map((id) =>
+      liveModelSummary(id, scenario.cases, session.cells, session.summaries[id]),
+    );
+    return summarizeEvalRun(scenario, summaries, session.totals);
+  }, [scenario, session.status, session.runModels, session.cells, session.summaries, session.totals]);
+
+  const runBanner = useMemo(() => {
+    if (!hasRun || loading) return null;
+    if (session.status === 'stopped' && session.stopReason === 'truncated') {
+      return `Run ran out of time before all grades came back (${completedCellsCount} of ${totalCellsExpected} graded).`;
+    }
+    if (session.status === 'stopped' && session.stopReason === 'user') {
+      return `Run stopped (${completedCellsCount} of ${totalCellsExpected} graded).`;
+    }
+    if (session.status === 'done' && (session.totals?.timedOut || session.totals?.partial)) {
+      return `Run hit the server time limit (${completedCellsCount} of ${totalCellsExpected} grades came back).`;
+    }
+    return null;
+  }, [hasRun, loading, session.status, session.stopReason, session.totals, completedCellsCount, totalCellsExpected]);
+
+  // Announce lifecycle transitions only (not every individual cell grade).
+  const statusAnnouncement = useMemo(() => {
+    if (!scenario || !hasRun) return '';
+    if (loading) {
+      return `Running eval across ${session.runModels.length} ${session.runModels.length === 1 ? 'model' : 'models'}.`;
+    }
+    if (session.status === 'done') {
+      return session.totals?.timedOut
+        ? `Eval ran out of time with ${completedCellsCount} of ${totalCellsExpected} grades back.`
+        : `Eval finished with ${completedCellsCount} of ${totalCellsExpected} grades back.`;
+    }
+    if (session.status === 'stopped') {
+      return runBanner || 'Eval stopped.';
+    }
+    return '';
+  }, [scenario, hasRun, loading, session.runModels.length, session.status, session.totals, completedCellsCount, totalCellsExpected, runBanner]);
 
   const changeChips = useMemo(() => {
     if (!scenario || !variant) return [];
@@ -271,12 +326,19 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
     const tokenText = (totals.inputTokens || totals.outputTokens)
       ? formatTokenSummary(totals.inputTokens, totals.outputTokens)
       : null;
-    const judgeSuffix = totals.judgeCalls > 0 ? ` + ${totals.judgeCalls} judge` : '';
+    const judgeSuffix = totals.judgeCalls > 0
+      ? ` · incl. ${totals.judgeCalls} judge ${totals.judgeCalls === 1 ? 'call' : 'calls'}`
+      : '';
+    const costText = totals.totalCostUsd != null
+      ? totals.judgeCostUsd != null && totals.judgeCostUsd > 0
+        ? `${formatEvalCost(totals.totalCostUsd)} (incl. ${formatEvalCost(totals.judgeCostUsd)} judge)`
+        : formatEvalCost(totals.totalCostUsd)
+      : null;
     return {
       model: `${modelCount} ${modelCount === 1 ? 'model' : 'models'} · ${totals.completedCells + totals.failedCells} calls${judgeSuffix}`,
       time: formatEvalMs(totals.elapsedMs),
       tokens: tokenText,
-      cost: totals.totalCostUsd != null ? formatEvalCost(totals.totalCostUsd) : null,
+      cost: costText,
     };
   }, [session.totals, session.runModels.length]);
 
@@ -381,6 +443,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                         key={preset.id}
                         type="button"
                         className={`evals-preset-btn${active ? ' is-active' : ''}`}
+                        aria-pressed={active}
                         disabled={loading}
                         onClick={() => setSession((prev) => applyEvalModelPreset(prev, preset.modelIds))}
                       >
@@ -413,7 +476,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                 })}
               </div>
 
-              <div className="evals-run-row">
+              <div className="evals-run-row" ref={runRowRef}>
                 <RunButton
                   labels={RUN_LABELS.evals}
                   state={runState}
@@ -428,17 +491,26 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                     Stop run
                   </button>
                 )}
-                <p className="evals-run-meta" role="status">
+                <p className="evals-run-meta">
                   {loading
                     ? `${completedCellsCount} of ${totalCellsExpected} grades back…`
                     : `${session.selectedModelIds.length} ${session.selectedModelIds.length === 1 ? 'model' : 'models'} × ${scenario.cases.length} cases (${expectedCalls} calls via Vercel AI Gateway)`}
                 </p>
+                <span className="evals-sr-only" role="status" aria-live="polite">
+                  {statusAnnouncement}
+                </span>
               </div>
             </section>
 
             {session.error && (
               <p className="decision-error" role="alert" data-follow-edge="">
                 {session.error}
+              </p>
+            )}
+
+            {runBanner && (
+              <p className="evals-run-banner" role="status" data-follow-edge="">
+                {runBanner}
               </p>
             )}
 
@@ -466,6 +538,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                         key={opt.id}
                         type="button"
                         className={`evals-sort-btn${session.sortBy === opt.id ? ' is-active' : ''}`}
+                        aria-pressed={session.sortBy === opt.id}
                         onClick={() => setSession((prev) => setEvalSort(prev, opt.id))}
                       >
                         {opt.label}
@@ -474,7 +547,12 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                   </div>
                 </div>
 
-                <div className="evals-board" role="table" aria-label="Eval results by model and test case">
+                <div
+                  className="evals-board"
+                  role="table"
+                  aria-label="Eval results by model and test case"
+                  style={{ '--evals-case-count': scenario.cases.length }}
+                >
                   <div className="evals-board-row is-header" role="row">
                     <div className="evals-col-model" role="columnheader">Model</div>
                     {scenario.cases.map((c, idx) => (
@@ -490,14 +568,22 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
 
                   {modelRows.map((row) => {
                     const model = getEvalModel(row.modelId);
-                    const pct = row.totalCases > 0 ? Math.round((row.passedCases / row.totalCases) * 100) : 0;
-                    const scoreClass = !row.settled
+                    const denom = row.gradedCases ?? row.totalCases;
+                    const pct = denom > 0 ? Math.round((row.passedCases / denom) * 100) : 0;
+                    const hasUnfinished = !row.settled && loading;
+                    const scoreClass = hasUnfinished || denom === 0
                       ? 'is-pending'
-                      : row.passedCases === row.totalCases
+                      : row.passedCases === denom
                         ? 'is-perfect'
                         : row.passedCases > 0
                           ? 'is-mixed'
                           : 'is-low';
+                    const scoreLabel = denom > 0
+                      ? `${row.passedCases}/${denom}`
+                      : hasUnfinished ? `0/${row.totalCases}` : '—';
+                    const errorSuffix = (row.errorCases ?? 0) > 0
+                      ? ` · ${row.errorCases} err`
+                      : '';
 
                     return (
                       <div key={row.modelId} className="evals-board-row" role="row">
@@ -508,10 +594,10 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                           </span>
                         </div>
 
-                        <div className="evals-cases-cells">
+                        <div className="evals-cases-cells" role="none">
                           {scenario.cases.map((c, idx) => {
                             const cell = session.cells[cellKey(row.modelId, c.id)] ?? null;
-                            const badge = cellBadge(cell);
+                            const badge = cellBadge(cell, loading);
                             const isSelected = session.selectedCell?.modelId === row.modelId
                               && session.selectedCell?.caseId === c.id;
                             return (
@@ -534,11 +620,14 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
 
                         <div className="evals-col-score" role="cell">
                           <div className="evals-score-top">
-                            <span className={`evals-score-num ${scoreClass}`}>
-                              {row.passedCases}/{row.totalCases}
+                            <span
+                              className={`evals-score-num ${scoreClass}`}
+                              title={errorSuffix ? `${row.passedCases} of ${denom} graded cases passed (${row.errorCases} not graded)` : undefined}
+                            >
+                              {scoreLabel}
                             </span>
-                            <span className="evals-score-checks" title={`${row.passedChecks} of ${row.totalChecks} checks passed`}>
-                              {row.totalChecks > 0 ? `${row.passedChecks}/${row.totalChecks}` : '…'}
+                            <span className="evals-score-checks" title={`${row.passedChecks} of ${row.totalChecks} checks passed${errorSuffix}`}>
+                              {row.totalChecks > 0 ? `${row.passedChecks}/${row.totalChecks}${errorSuffix}` : errorSuffix ? `${row.errorCases} err` : '…'}
                             </span>
                           </div>
                           <div className="evals-score-track" aria-hidden="true">
@@ -556,7 +645,12 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
 
                         <div className="evals-col-metric" role="cell">
                           <span className="evals-metric-label">Cost</span>
-                          <span className="evals-metric-val">{formatEvalCost(row.totalCostUsd)}</span>
+                          <span
+                            className="evals-metric-val"
+                            title={row.judgeCostUsd ? `Model cost only (judge cost: ${formatEvalCost(row.judgeCostUsd)})` : undefined}
+                          >
+                            {formatEvalCost(row.totalCostUsd)}
+                          </span>
                         </div>
                       </div>
                     );
@@ -575,10 +669,12 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                     </p>
                     <h3 className="evals-inspector-title">
                       {!inspectedCell.cell.ok
-                        ? 'Call did not finish'
-                        : inspectedCell.cell.passed
-                          ? `Passed all ${inspectedCell.cell.totalChecks} checks`
-                          : `Passed ${inspectedCell.cell.passedChecks} of ${inspectedCell.cell.totalChecks} checks`}
+                        ? 'Call did not finish (not graded)'
+                        : inspectedCell.cell.passed === null
+                          ? `Passed ${inspectedCell.cell.passedChecks} of ${inspectedCell.cell.totalChecks} code checks (judge unavailable)`
+                          : inspectedCell.cell.passed
+                            ? `Passed all ${inspectedCell.cell.totalChecks} checks`
+                            : `Passed ${inspectedCell.cell.passedChecks} of ${inspectedCell.cell.totalChecks} checks`}
                     </h3>
                   </div>
                   <div className="evals-inspector-stats">
@@ -601,7 +697,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                     {inspectedCell.cell.ok ? (
                       <pre className="evals-reply-well">{inspectedCell.cell.output || '(empty reply)'}</pre>
                     ) : (
-                      <p className="decision-error" role="alert">{inspectedCell.cell.error}</p>
+                      <p className="evals-cell-error">{inspectedCell.cell.error}</p>
                     )}
                   </div>
 
@@ -609,26 +705,38 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                     <span className="evals-sub-label">Check-by-check grades</span>
                     {inspectedCell.cell.checks.length > 0 ? (
                       <ul className="evals-grade-list">
-                        {inspectedCell.cell.checks.map((check) => (
-                          <li
-                            key={check.id}
-                            className={`evals-grade-item ${check.pass ? 'is-pass' : 'is-fail'}`}
-                          >
-                            <div className="evals-grade-row">
-                              <span className={`evals-grade-mark ${check.pass ? 'is-pass' : 'is-fail'}`}>
-                                {check.pass ? 'Pass' : 'Fail'}
-                              </span>
-                              <span className="evals-grade-label">{check.label}</span>
-                              <span className="evals-grade-kind">
-                                {check.kind === 'judge' ? 'Judge' : 'Code'}
-                              </span>
-                            </div>
-                            <p className="evals-grade-reason">{check.reason}</p>
-                          </li>
-                        ))}
+                        {inspectedCell.cell.checks.map((check) => {
+                          const stateClass = check.pass === true
+                            ? 'is-pass'
+                            : check.pass === false
+                              ? 'is-fail'
+                              : 'is-ungraded';
+                          const markText = check.pass === true
+                            ? 'Pass'
+                            : check.pass === false
+                              ? 'Fail'
+                              : 'Skipped';
+                          return (
+                            <li
+                              key={check.id}
+                              className={`evals-grade-item ${stateClass}`}
+                            >
+                              <div className="evals-grade-row">
+                                <span className={`evals-grade-mark ${stateClass}`}>
+                                  {markText}
+                                </span>
+                                <span className="evals-grade-label">{check.label}</span>
+                                <span className="evals-grade-kind">
+                                  {check.kind === 'judge' ? 'Judge' : 'Code'}
+                                </span>
+                              </div>
+                              <p className="evals-grade-reason">{check.reason}</p>
+                            </li>
+                          );
+                        })}
                       </ul>
                     ) : (
-                      <p className="evals-grade-empty">No checks ran because the model call returned an error.</p>
+                      <p className="evals-grade-empty">No checks ran because the model call returned an error. This cell was left out of the score.</p>
                     )}
                   </div>
                 </div>

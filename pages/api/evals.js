@@ -6,6 +6,7 @@
 import { generateText } from 'ai';
 import {
   checkEvalsGatewayAuth,
+  plannedEvalCallCount,
   streamEvalsRun,
   validateEvalsBody,
 } from '../../lib/evalsRun';
@@ -29,6 +30,11 @@ export default async function handler(req, res) {
     return res.status(checked.status).json({ error: checked.error, code: checked.code });
   }
 
+  const plannedCalls = plannedEvalCallCount(checked.scenario, checked.variant, checked.modelIds);
+  if (!enforceRateLimit(req, res, 'evals-calls', { units: plannedCalls })) {
+    return;
+  }
+
   const auth = checkEvalsGatewayAuth(process.env);
   if (!auth.ok) {
     return res.status(auth.status).json(auth.body);
@@ -37,7 +43,6 @@ export default async function handler(req, res) {
   res.writeHead(200, {
     'Content-Type': 'application/x-ndjson; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',
-    Connection: 'keep-alive',
     'X-Accel-Buffering': 'no',
   });
   res.flushHeaders?.();
