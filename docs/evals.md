@@ -9,7 +9,7 @@ One impressive reply tells you almost nothing about how a model holds up across 
 ## Try it
 
 1. Pick **Pull fields from warehouse notes**. Read the prompt, the three warehouse test cases, and the deterministic checks listed below them.
-2. Notice the eight models selected by default across Anthropic (Opus, Sonnet, Haiku), OpenAI, xAI Grok, Google Gemini (Hydrogen and Neon), and an open-weights Qwen model. Use the presets (**All 8 models**, **Anthropic ladder**, **Open & fast vs frontier**) or click individual model pills to narrow the set.
+2. Notice the eight models selected by default across Anthropic (Opus, Sonnet, Haiku), OpenAI, xAI Grok, Google Gemini (Hydrogen and Neon), and an open-weights Meta Llama model. Use the presets (**All 8 models**, **Anthropic ladder**, **Open & fast vs frontier**) or click individual model pills to narrow the set.
 3. Press **Run the eval**. Every model runs the same three test cases through the Vercel AI Gateway, and each cell fills in on the scorecard as it finishes.
 4. Click any cell in the scorecard to inspect the raw reply alongside every check that passed or failed. Sort the table by **Model order**, **Pass rate**, **Speed**, or **Cost** to see the tradeoff between accuracy, latency and spend.
 5. Open **See the exact request** to inspect the prompt, cases, model IDs, and judge prompt our server ran.
@@ -19,9 +19,9 @@ One impressive reply tells you almost nothing about how a model holds up across 
 
 | Example | Grader kind | What it teaches |
 | --- | --- | --- |
-| Pull fields from warehouse notes | Code checks | Exact JSON shape, carton math, quarantined units, and decoy-key resistance checked by code. |
-| Follow the refund rule | Rule checks | Interacting policy rules: exact $150 exposure math, custom-cut exceptions, rule precedence, and spoofed overrides. |
-| Answer only from the table | Grounding checks | Weighted rates, multi-row aggregation, and honest abstention when order-level granularity is missing. |
+| Pull fields from warehouse notes | Code checks | Exact JSON shape, multi-update shift logs, pasted legacy JSON, and decoy-key resistance checked by code. |
+| Follow the refund rule | Rule checks | Six interacting policy rules: May calendar math, 10% restocking fees, store-credit windows, photo deadlines, and spoofed overrides. |
+| Answer only from the table | Grounding checks | Weighted 6-row defect rates, filtered 8-row quality-cost gaps, and honest abstention when unit counts are missing. |
 | Grade an open-ended reply | Code + Judge model | Combining deterministic checks with a judge model, and watching how swapping the judge shifts scores. |
 
 Code checks are fast, free, and repeatable. A judge model is flexible enough to grade tone and clarity, but it adds latency, cost, and its own bias (including self-preference bias when a judge grades its own replies).
@@ -37,7 +37,7 @@ All eight models run through the Vercel AI Gateway on the server (`lib/evalsCata
 - `spacexai/grok-4.7` — xAI Grok
 - `google/gemini-4-hydrogen` — Google Gemini
 - `google/gemini-4-neon` — Google Gemini Neon
-- `alibaba/qwen4-35b-a3b` — Qwen (open weights)
+- `meta/llama-4-scout` — Meta Llama 4 Scout (open weights)
 
 ## For maintainers
 
