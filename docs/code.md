@@ -1,6 +1,6 @@
 # Analyze
 
-Lab 6 of 6. Open it at `/?mode=analyze`. Older links that say `code` open the same lab.
+Lab 6 of 7. Open it at `/?mode=analyze`. Older links that say `code` open the same lab.
 
 A language model is poor at arithmetic over many rows. It is good at writing a small program that does the arithmetic. In this lab you ask a question about a saved table, the model writes code, our server runs the code on every row, and the model then explains the result.
 

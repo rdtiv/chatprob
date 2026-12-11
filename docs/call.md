@@ -1,6 +1,6 @@
 # Call
 
-Lab 1 of 6. Open it at `/?mode=call`.
+Lab 1 of 7. Open it at `/?mode=call`.
 
 An API call is a question one program asks another, in a strict format. The answer comes back as data, not as prose. No language model is involved in this lab, which is the point: you see what ordinary software does before a model enters the picture.
 

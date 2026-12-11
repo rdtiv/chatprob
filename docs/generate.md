@@ -1,6 +1,6 @@
 # Generate
 
-Lab 2 of 6. Open it at `/?mode=generate`.
+Lab 2 of 7. Open it at `/?mode=generate`.
 
 A language model (LLM) writes its reply one token at a time. A token is a word-piece: a short word, or part of a longer one. For each token the model has a list of odds, and it picks from that list. This lab shows the list.
 

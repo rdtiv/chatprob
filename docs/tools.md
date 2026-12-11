@@ -1,6 +1,6 @@
 # Tools
 
-Lab 3 of 6. Open it at `/?mode=tools`.
+Lab 3 of 7. Open it at `/?mode=tools`.
 
 A language model cannot look anything up. It can only write. What it can write, though, is a request for a program, and our server can run that request. This arrangement is called a tool: a program our server is willing to run, described to the model in a few lines of text.
 

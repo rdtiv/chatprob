@@ -1,12 +1,12 @@
 # ChatProb
 
-ChatProb is a free teaching site with six short labs on how AI works, live at [chatprob.com](https://chatprob.com). Every lab sends a real request and shows exactly what comes back, so you can see for yourself what a language model does and what it leaves to ordinary software.
+ChatProb is a free teaching site with seven short labs on how AI works, live at [chatprob.com](https://chatprob.com). Every lab sends a real request and shows exactly what comes back, so you can see for yourself what a language model does and what it leaves to ordinary software.
 
-![The front door: six numbered lab cards in two groups](public/readme/front-door.png)
+![The front door: numbered lab cards in two groups](public/readme/front-door.png)
 
 Inspired by [Scott Hanselman's "AI without the BS, for humans" keynote at NDC London 2025](https://www.youtube.com/watch?v=kYUicaho5k8).
 
-## The six labs
+## The seven labs
 
 Each lab adds one idea to the lab before it, so they are numbered. Start at 1 if this is new to you.
 
@@ -18,6 +18,7 @@ Each lab adds one idea to the lab before it, so they are numbered. Start at 1 if
 | 4 | Decide | A decision model | Scores | A score ≠ a decision |
 | 5 | Agent | A language model + tools, in a loop | A finished task | Tools ≠ judgment |
 | 6 | Analyze | A language model + a code runner | Code | Right numbers ≠ right story |
+| 7 | Evals | One test, many models | A scorecard | One reply ≠ a reliable model |
 
 "The catch" is the one thing each lab wants you to leave knowing. In Generate, for example, a green word means the wording was expected. It does not mean the claim is correct.
 
@@ -32,6 +33,7 @@ Every lab has the same parts: a one-sentence lesson, four examples to pick from,
 - [Decide](docs/decision.md): a model that scores options and writes nothing.
 - [Agent](docs/agent.md): the tool call from Tools, repeated until the task is done.
 - [Analyze](docs/code.md): the model writes a small program and our server runs it on a saved table.
+- [Evals](docs/evals.md): one prompt and three test cases run across eight models and graded side by side.
 - [Glossary](docs/glossary.md): every term in plain words.
 
 ### What it looks like
@@ -64,7 +66,7 @@ Put the keys in a file named `.env.local` in the project folder, one `NAME=value
 | Name | Needed for | Without it |
 | --- | --- | --- |
 | `OPENAI_API_KEY` | Generate, Tools, Agent, Analyze | Those four answer with an error that names the missing key. |
-| `AI_GATEWAY_API_KEY` | Decide | **Score it** shows a setup message. On Vercel, automatic short-lived gateway sign-in (OpenID Connect, or OIDC) works instead when enabled. |
+| `AI_GATEWAY_API_KEY` | Decide, Evals | **Score it** and **Run the eval** show a setup message. On Vercel, automatic short-lived gateway sign-in (OpenID Connect, or OIDC) works instead when enabled. |
 | `WEATHER_API_KEY` | Live weather in Call, Tools and Agent. It is a key for [WeatherAPI.com](https://www.weatherapi.com). | The weather lookup answers with status 503 and says the key is missing. The order lookup in Call still works. |
 | `OPENAI_MODEL` | Optional. The model for Generate, Tools, Agent and Analyze. | `gpt-4o-mini` is used. |
 | `OPENAI_BASE_URL` | Optional. A different address for the OpenAI API. | The OpenAI default is used. |
@@ -84,10 +86,11 @@ There is one page. The address chooses what it shows.
 | `/?mode=decide` | Lab 4, Decide |
 | `/?mode=agent` | Lab 5, Agent |
 | `/?mode=analyze` | Lab 6, Analyze |
+| `/?mode=evals` | Lab 7, Evals |
 
-Older names still open the right lab and are rewritten in the address bar: `api`, `llm`, `tool`, `evaluate`, `decision`, `code`. A name the page does not know shows the front door.
+Older names still open the right lab and are rewritten in the address bar: `api`, `llm`, `tool`, `evaluate`, `decision`, `code`, `eval`, `evaluations`. A name the page does not know shows the front door.
 
-The page talks to seven routes on our server. They live in `pages/api/`.
+The page talks to eight routes on our server. They live in `pages/api/`.
 
 | Route | Lab | What it does |
 | --- | --- | --- |
@@ -98,6 +101,7 @@ The page talks to seven routes on our server. They live in `pages/api/`.
 | `POST /api/code` | Analyze | Asks the model for code, runs it in a sandbox (a locked-down process) on a saved table, then asks the model for a write-up. |
 | `GET /api/code-table?datasetId=support-weeks` | Analyze | Returns every row of one saved table, for **Look at the saved table**. |
 | `POST /api/agent` | Agent | Runs the loop: the model asks for tools, our server runs them, until the model answers or the step limit is reached. |
+| `POST /api/evals` | Evals | Runs one server-owned prompt and three test cases across up to eight models through the Vercel AI Gateway, grades each cell, and streams the scorecard. |
 
 The three `GET` routes can be opened as a plain link: the two under `/api/call`, and `/api/code-table`. Every route in `pages/api/` is rate limited per address across a 1-minute burst window and a 10-minute sustained window (defined in `lib/rateLimit.js`), returning HTTP `429` with `Retry-After` when a caller exceeds the pace. `POST /api/chat` also caps conversation length and message size and keeps the system prompt on the server.
 
@@ -120,17 +124,17 @@ Most of the words on screen are in one file, `lib/coachCopy.js`.
 
 - **The lab list.** `LAB_DEFINITIONS` (exported as `MODE_CARDS`) holds, for each lab, its name, its place in the order, the lesson sentence, "You send", "Comes back", the catch, the front-door card text and the line that leads to the next lab. The header tabs, the front door, the page titles, the link-preview description and the table above all read this list. To rename or reorder a lab, change it here and nowhere else.
 - **Shared labels.** The same file holds the button labels (`RUN_LABELS`), **See the exact request**, **Now change something**, **← All examples** and the color legend (likely, mixed, unlikely).
-- **Examples.** The four example cards of each lab are next to that lab's logic: `lib/callLab.js`, `lib/generateExamples.js`, `lib/toolsLab.js`, `lib/decisionScenarios.js`, `lib/codeDatasets.js` and `lib/agentScenarios.js`.
+- **Examples.** The four example cards of each lab are next to that lab's logic: `lib/callLab.js`, `lib/generateExamples.js`, `lib/toolsLab.js`, `lib/decisionScenarios.js`, `lib/codeDatasets.js`, `lib/agentScenarios.js` and `lib/evalsScenarios.js`.
 
 Tests keep the copy honest. `lib/coachCopy.test.js` checks that every lab has every field and that no name is typed twice. `lib/docs.test.js` checks that the lab table in this README matches the lab list, and that the glossary still defines its core terms.
 
 ## How a lab is built
 
-Every lab is put together from the same small parts in `components/lab/`, so the six read as one course.
+Every lab is put together from the same small parts in `components/lab/`, so the seven read as one course.
 
 | Part | What it is |
 | --- | --- |
-| `LabIntro.js`, `LabStrip.js`, `Catch.js` | The opening: "Lab N of 6", the lesson, and the strip with You send, Comes back and The catch. |
+| `LabIntro.js`, `LabStrip.js`, `Catch.js` | The opening: "Lab N of 7", the lesson, and the strip with You send, Comes back and The catch. |
 | `ExampleCards.js` | The four example cards. The whole card is the button. |
 | `LabCrumb.js`, `ExampleHead.js` | Above an open example: **← All examples**, "Example 2 of 4", the title and one line. |
 | `RunButton.js` | The one main button. Its three labels (before, during, after a run) come from `RUN_LABELS`. |
@@ -150,6 +154,7 @@ Around those parts, each lab has a workbench that holds its own screen:
 | Decide | `components/DecisionWorkbench.js` | `lib/decisionScenarios.js`, `lib/decisionPlayground.js` |
 | Agent | `components/AgentWorkbench.js` | `lib/agentScenarios.js`, `lib/agentRun.js`, `lib/agentTools.js` |
 | Analyze | `components/CodeWorkbench.js` | `lib/codeDatasets.js`, `lib/codeRun.js`, `lib/codeSandbox.js` |
+| Evals | `components/EvalsWorkbench.js` | `lib/evalsCatalog.js`, `lib/evalsScenarios.js`, `lib/evalsRun.js`, `lib/evalsSession.js` |
 
 `components/ChatInterface.js` is also the shell: it draws the header, reads `?mode=` and shows one workbench at a time. `components/LandingOverview.js` is the front door.
 
@@ -161,7 +166,7 @@ To add a lab: add it to the lab list, write its workbench from the shared parts,
 - **Type scale.** Six sizes: 13, 15, 16, 20, 28 and 40 pixels (`--fs-xs` to `--fs-2xl`), plus one display size for the front-door headline that grows with the window from 40 to 52 pixels. **No readable text is set below 13 pixels.**
 - **Fonts.** Newsreader for headings, Geist Sans for text, Geist Mono for requests, data and code. They are loaded in `pages/_app.js`.
 - **Palette.** Editorial paper (`#F6F6F2`), deep navy ink (`#161C29`), cobalt (`#2454A6`) for actions and selection, and warm amber (`#C4731B`) for catches and callouts. Green, yellow and red are kept for the token colors in Generate and Tools.
-- **Stylesheets.** `styles/globals.css` imports the rest in a fixed order: tokens, base, shell, then one file per area (`lab.css`, `call.css`, `tools.css`, `decision.css`, `code.css`, `agent.css`, `home.css` and the Generate files).
+- **Stylesheets.** `styles/globals.css` imports the rest in a fixed order: tokens, base, shell, then one file per area (`lab.css`, `call.css`, `tools.css`, `decision.css`, `code.css`, `agent.css`, `evals.css`, `home.css` and the Generate files).
 
 ## Link preview and icons
 
@@ -185,8 +190,8 @@ The script needs a network connection for the heading font. `lib/siteMeta.test.j
 | Path | What is there |
 | --- | --- |
 | `pages/index.js`, `pages/_app.js`, `pages/_document.js` | The one page, the fonts, and the icon links |
-| `pages/api/` | The seven routes |
-| `components/` | The shell, the six workbenches and the Generate pieces |
+| `pages/api/` | The eight routes |
+| `components/` | The shell, the seven workbenches and the Generate pieces |
 | `components/lab/` | The parts every lab shares |
 | `lib/` | Logic with no screen: copy, examples, request building, cost, the sandbox. Tests sit beside the code as `*.test.js`. |
 | `data/code/` | The four saved tables for Analyze, as CSV files |
@@ -197,13 +202,13 @@ The script needs a network connection for the heading font. `lib/siteMeta.test.j
 
 ## Deploy
 
-The site runs on [Vercel](https://vercel.com). Set the same names from the table above in the project's environment settings. `OPENAI_API_KEY` and `WEATHER_API_KEY` are needed as written; Decide can use the project's gateway sign-in in place of `AI_GATEWAY_API_KEY`.
+The site runs on [Vercel](https://vercel.com). Set the same names from the table above in the project's environment settings. `OPENAI_API_KEY` and `WEATHER_API_KEY` are needed as written; Decide and Evals can use the project's gateway sign-in in place of `AI_GATEWAY_API_KEY`.
 
 Generate has to run on a plain Node function and call OpenAI directly. Other paths, such as an Edge function or the AI Gateway, do not pass along the per-token odds, and without them there is nothing to color.
 
 ### Rate limiting
 
-Limits live as code constants in `lib/rateLimit.js` so guests (and small groups on shared Wi-Fi) can work through all six labs without interruption while automated scripts are stopped early. Two layers enforce the policy:
+Limits live as code constants in `lib/rateLimit.js` so guests (and small groups on shared Wi-Fi) can work through all seven labs without interruption while automated scripts are stopped early. Two layers enforce the policy:
 
 1. **Vercel Firewall (edge).** Custom WAF rate-limiting rules count requests per IP before functions run, shared across instances within each edge region (on Vercel Pro, rate limiting is billed at $0.50 per 1M allowed requests after the included monthly allowance). Run `node scripts/sync-vercel-firewall.mjs` for a dry run, `--apply --log-only` to observe real traffic without blocking, or `--apply` to enforce HTTP `429` responses.
 2. **Server route guards (in-process backstop).** Each handler in `pages/api/` enforces burst and 10-minute sustained windows plus a per-instance global safety cap. On Vercel (`VERCEL` set), `x-vercel-forwarded-for` is trusted ahead of `x-forwarded-for`; outside Vercel, forwarded headers are only trustworthy behind a reverse proxy. For Call, `/api/call/weather` and `/api/call/order` share the edge `/api/call/` rule while keeping separate in-process counters in `lib/callApi.js`.

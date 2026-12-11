@@ -1,6 +1,6 @@
 # Decide
 
-Lab 4 of 6. Open it at `/?mode=decide`. Older links that say `evaluate` or `decision` open the same lab.
+Lab 4 of 7. Open it at `/?mode=decide`. Older links that say `evaluate` or `decision` open the same lab.
 
 A decision model does not write. It reads one situation, such as a support ticket, and gives every option you listed a score. Then your own rules decide what happens next.
 

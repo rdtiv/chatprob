@@ -1,6 +1,6 @@
 # Agent
 
-Lab 5 of 6. Open it at `/?mode=agent`.
+Lab 5 of 7. Open it at `/?mode=agent`.
 
 An agent is the tool call from lab 3, repeated. The model asks for a tool, our server runs it, the result goes back to the model, and the model decides what to ask for next. That goes on until the model can answer or our server stops it. Each trip around is called a step.
 

@@ -1,0 +1,684 @@
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { FollowProvider, FollowTail, useStreamFollow } from './useStreamFollow';
+import LabIntro from './lab/LabIntro';
+import ExampleCards from './lab/ExampleCards';
+import LabCrumb from './lab/LabCrumb';
+import ExampleHead from './lab/ExampleHead';
+import RunButton from './lab/RunButton';
+import Receipt from './lab/Receipt';
+import ExactRequest from './lab/ExactRequest';
+import ChangeSomething from './lab/ChangeSomething';
+import NextLab from './lab/NextLab';
+import { createStartGuard } from '../lib/startGuard';
+import { RUN_LABELS } from '../lib/coachCopy';
+import { readApiError } from '../lib/rateLimit';
+import { formatTokenSummary } from '../lib/usage';
+import {
+  EVAL_MODELS,
+  EVAL_MODEL_PRESETS,
+  formatEvalCost,
+  formatEvalMs,
+  formatEvalPriceTag,
+  getEvalModel,
+} from '../lib/evalsCatalog';
+import {
+  EVAL_EXAMPLE_CARDS,
+  EVAL_SCENARIOS,
+  evalChangeChips,
+  getEvalScenario,
+  judgeModelForVariant,
+  rankModelSummaries,
+  resolveEvalVariant,
+  summarizeEvalRun,
+} from '../lib/evalsScenarios';
+import {
+  applyEvalEvent,
+  applyEvalModelPreset,
+  beginEvalRun,
+  cellKey,
+  failEvalRun,
+  initialEvalsSession,
+  isEvalsSessionDirty,
+  readEvalsStream,
+  resetEvalsToPicker,
+  selectEvalCell,
+  selectEvalScenario,
+  setEvalSort,
+  stopEvalRun,
+  toggleEvalModel,
+} from '../lib/evalsSession';
+
+const SORT_OPTIONS = [
+  { id: 'order', label: 'Model order' },
+  { id: 'score', label: 'Pass rate' },
+  { id: 'speed', label: 'Speed' },
+  { id: 'cost', label: 'Cost' },
+];
+
+function formatJsonPretty(value) {
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value ?? '');
+  }
+}
+
+function liveModelSummary(modelId, cases, cells, settledSummary) {
+  if (settledSummary) return settledSummary;
+  const bucket = cases
+    .map((c) => cells[cellKey(modelId, c.id)])
+    .filter(Boolean);
+  const okCells = bucket.filter((c) => c.ok);
+  const passedCases = bucket.filter((c) => c.ok && c.passed).length;
+  const passedChecks = bucket.reduce((sum, c) => sum + (c.passedChecks ?? 0), 0);
+  const totalChecks = bucket.reduce((sum, c) => sum + (c.totalChecks ?? 0), 0);
+  const avgMs = okCells.length > 0
+    ? Math.round(okCells.reduce((sum, c) => sum + (c.elapsedMs ?? 0), 0) / okCells.length)
+    : null;
+  const costCells = bucket.filter((c) => c.cost && typeof c.cost.usd === 'number');
+  const totalCostUsd = costCells.length > 0
+    ? Math.round(costCells.reduce((sum, c) => sum + c.cost.usd, 0) * 1e12) / 1e12
+    : null;
+
+  return {
+    modelId,
+    settled: false,
+    completedCases: bucket.length,
+    passedCases,
+    totalCases: cases.length,
+    passedChecks,
+    totalChecks,
+    failedCells: bucket.filter((c) => !c.ok).length,
+    avgMs,
+    totalCostUsd,
+  };
+}
+
+function cellBadge(cell) {
+  if (!cell) return { kind: 'pending', text: '…', aria: 'Waiting for model reply' };
+  if (!cell.ok) return { kind: 'error', text: 'Error', aria: 'Model call failed' };
+  if (cell.passed) {
+    return {
+      kind: 'pass',
+      text: `✓ ${cell.passedChecks}/${cell.totalChecks}`,
+      short: 'Pass',
+      aria: `Passed ${cell.passedChecks} of ${cell.totalChecks} checks`,
+    };
+  }
+  const kind = cell.passedChecks > 0 ? 'partial' : 'fail';
+  return {
+    kind,
+    text: `${cell.passedChecks}/${cell.totalChecks}`,
+    short: `${cell.passedChecks}/${cell.totalChecks}`,
+    aria: `Passed ${cell.passedChecks} of ${cell.totalChecks} checks`,
+  };
+}
+
+const EvalsWorkbench = forwardRef(function EvalsWorkbench(
+  { hidden = false, onDirtyChange, onOpenLab, onHome },
+  ref,
+) {
+  const [session, setSession] = useState(() => initialEvalsSession());
+  const scrollerRef = useRef(null);
+  const abortRef = useRef(null);
+  const runIdRef = useRef(0);
+  const [allowStart] = useState(() => createStartGuard());
+
+  const scenario = session.scenarioId ? getEvalScenario(session.scenarioId) : null;
+  const variant = scenario ? resolveEvalVariant(scenario, session.variantId) : null;
+  const exampleIndex = scenario ? EVAL_SCENARIOS.findIndex((item) => item.id === scenario.id) : null;
+  const loading = session.status === 'running';
+  const hasRun = session.runModels.length > 0;
+  const judgeModel = session.judgeModel ?? judgeModelForVariant(variant);
+
+  const follow = useStreamFollow(scrollerRef, { live: loading });
+
+  useEffect(() => () => {
+    abortRef.current?.abort();
+    runIdRef.current += 1;
+  }, []);
+
+  const reset = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    runIdRef.current += 1;
+    setSession((prev) => resetEvalsToPicker(prev));
+  }, []);
+
+  useImperativeHandle(ref, () => ({ reset }), [reset]);
+
+  useEffect(() => {
+    onDirtyChange?.(isEvalsSessionDirty(session));
+  }, [session, onDirtyChange]);
+
+  const pick = useCallback((id) => {
+    if (loading) return;
+    setSession((prev) => selectEvalScenario(prev, id));
+  }, [loading]);
+
+  const stopRun = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    runIdRef.current += 1;
+    setSession((prev) => stopEvalRun(prev));
+  }, []);
+
+  const startRun = useCallback(async (overrides = {}) => {
+    if (!scenario && !overrides.scenarioId) return;
+    if (!allowStart()) return;
+
+    const targetScenarioId = overrides.scenarioId ?? session.scenarioId;
+    const targetScenario = getEvalScenario(targetScenarioId);
+    if (!targetScenario) return;
+    const targetVariant = resolveEvalVariant(targetScenario, overrides.variantId ?? session.variantId);
+    const targetModelIds = overrides.modelIds ?? session.selectedModelIds;
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const runId = runIdRef.current + 1;
+    runIdRef.current = runId;
+
+    setSession((prev) => beginEvalRun(prev, {
+      scenarioId: targetScenario.id,
+      variantId: targetVariant.id,
+      modelIds: targetModelIds,
+    }));
+
+    try {
+      const response = await fetch('/api/evals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scenarioId: targetScenario.id,
+          variantId: targetVariant.id,
+          modelIds: targetModelIds,
+        }),
+        signal: controller.signal,
+      });
+
+      if (runIdRef.current !== runId) return;
+
+      if (!response.ok || !response.body) {
+        const message = await readApiError(response, 'The eval could not start. Try again.');
+        setSession((prev) => failEvalRun(prev, message));
+        return;
+      }
+
+      await readEvalsStream(
+        response.body,
+        (event) => {
+          if (runIdRef.current !== runId) return;
+          setSession((prev) => applyEvalEvent(prev, event));
+        },
+        { signal: controller.signal },
+      );
+
+      if (runIdRef.current !== runId) return;
+      setSession((prev) => (prev.status === 'running' ? stopEvalRun(prev) : prev));
+    } catch (error) {
+      if (runIdRef.current !== runId) return;
+      if (controller.signal.aborted || error?.name === 'AbortError') {
+        setSession((prev) => stopEvalRun(prev));
+        return;
+      }
+      setSession((prev) => failEvalRun(prev, 'Could not reach the eval route. Try again.'));
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
+    }
+  }, [allowStart, scenario, session.scenarioId, session.variantId, session.selectedModelIds]);
+
+  const modelRows = useMemo(() => {
+    if (!scenario || !hasRun) return [];
+    const summaries = session.runModels.map((modelId) =>
+      liveModelSummary(modelId, scenario.cases, session.cells, session.summaries[modelId]),
+    );
+    return rankModelSummaries(summaries, session.sortBy);
+  }, [scenario, hasRun, session.runModels, session.cells, session.summaries, session.sortBy]);
+
+  const totalCellsExpected = scenario ? session.runModels.length * scenario.cases.length : 0;
+  const completedCellsCount = Object.keys(session.cells).length;
+
+  const inspectedCell = useMemo(() => {
+    if (!scenario || !session.selectedCell) return null;
+    const { modelId, caseId } = session.selectedCell;
+    const cell = session.cells[cellKey(modelId, caseId)] ?? null;
+    const testCase = scenario.cases.find((c) => c.id === caseId) ?? null;
+    const model = getEvalModel(modelId);
+    if (!cell || !testCase || !model) return null;
+    return { cell, testCase, model };
+  }, [scenario, session.selectedCell, session.cells]);
+
+  const takeaway = useMemo(() => {
+    if (!scenario || session.status !== 'done') return null;
+    const settled = session.runModels
+      .map((id) => session.summaries[id])
+      .filter(Boolean);
+    return summarizeEvalRun(scenario, settled);
+  }, [scenario, session.status, session.runModels, session.summaries]);
+
+  const changeChips = useMemo(() => {
+    if (!scenario || !variant) return [];
+    return evalChangeChips(scenario, variant.id, session.selectedModelIds);
+  }, [scenario, variant, session.selectedModelIds]);
+
+  const receiptProps = useMemo(() => {
+    const totals = session.totals;
+    if (!totals) return null;
+    const modelCount = totals.modelCount ?? session.runModels.length;
+    const tokenText = (totals.inputTokens || totals.outputTokens)
+      ? formatTokenSummary(totals.inputTokens, totals.outputTokens)
+      : null;
+    const judgeSuffix = totals.judgeCalls > 0 ? ` + ${totals.judgeCalls} judge` : '';
+    return {
+      model: `${modelCount} ${modelCount === 1 ? 'model' : 'models'} · ${totals.completedCells + totals.failedCells} calls${judgeSuffix}`,
+      time: formatEvalMs(totals.elapsedMs),
+      tokens: tokenText,
+      cost: totals.totalCostUsd != null ? formatEvalCost(totals.totalCostUsd) : null,
+    };
+  }, [session.totals, session.runModels.length]);
+
+  const runState = loading ? 'busy' : hasRun ? 'again' : 'idle';
+  const expectedCalls = scenario ? session.selectedModelIds.length * scenario.cases.length : 0;
+
+  return (
+    <div
+      ref={scrollerRef}
+      id="mode-panel-evals"
+      role="tabpanel"
+      aria-labelledby="mode-tab-evals"
+      className="decision-workbench evals-workbench"
+      hidden={hidden}
+    >
+      <FollowProvider value={follow.api}>
+        <LabIntro labId="evals" compact={Boolean(scenario)} />
+
+        {!scenario ? (
+          <>
+            <ExampleCards examples={EVAL_EXAMPLE_CARDS} onPick={pick} />
+            <NextLab labId="evals" onOpenLab={onOpenLab} onHome={onHome} />
+          </>
+        ) : (
+          <div className="decision-expand">
+            <LabCrumb
+              onBack={reset}
+              index={exampleIndex}
+              total={EVAL_SCENARIOS.length}
+            />
+            <ExampleHead title={scenario.title} blurb={scenario.blurb} />
+
+            {/* 1. The eval definition: prompt, 3 test cases, and explicit checks */}
+            <section className="evals-card evals-spec-card" aria-label="Eval test set and grading rules">
+              <div className="evals-card-head">
+                <h2>The test set</h2>
+                <div className="evals-head-tags">
+                  <span className="evals-tag">{scenario.graderKind}</span>
+                  {variant && variant.id !== scenario.defaultVariantId && (
+                    <span className="evals-tag is-variant">{variant.label}</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="evals-prompt-block">
+                <span className="evals-sub-label">System prompt sent to every model</span>
+                <pre className="evals-prompt-text">{variant?.systemPrompt}</pre>
+              </div>
+
+              <div className="evals-cases-grid">
+                {scenario.cases.map((c, idx) => (
+                  <div key={c.id} className="evals-case-preview">
+                    <div className="evals-case-preview-head">
+                      <span className="evals-case-num">Case {idx + 1}</span>
+                      <span className="evals-case-title">{c.shortLabel}</span>
+                    </div>
+                    <p className="evals-case-input">{c.input}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="evals-checks-strip">
+                <span className="evals-sub-label">Checks run on every reply</span>
+                <div className="evals-checks-list">
+                  {scenario.checkDescriptions.map((check) => (
+                    <span
+                      key={check.id}
+                      className={`evals-check-pill is-${check.kind}`}
+                      title={check.detail}
+                    >
+                      <span className="evals-check-kind">{check.kind === 'judge' ? 'Judge' : 'Code'}</span>
+                      <span>
+                        {check.kind === 'judge' && judgeModel
+                          ? `${check.label} (${judgeModel.label})`
+                          : check.label}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <p className="evals-watch-for">
+                <strong>What to watch for:</strong> {scenario.watchFor}
+              </p>
+            </section>
+
+            {/* 2. Model selector + primary action */}
+            <section className="evals-card evals-models-card" aria-label="Models to evaluate">
+              <div className="evals-card-head">
+                <h2>
+                  Models to compare
+                  <span className="evals-count-muted">
+                    {' '}({session.selectedModelIds.length} of {EVAL_MODELS.length})
+                  </span>
+                </h2>
+                <div className="evals-presets" role="group" aria-label="Model presets">
+                  {EVAL_MODEL_PRESETS.map((preset) => {
+                    const active = preset.modelIds.length === session.selectedModelIds.length
+                      && preset.modelIds.every((id) => session.selectedModelIds.includes(id));
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className={`evals-preset-btn${active ? ' is-active' : ''}`}
+                        disabled={loading}
+                        onClick={() => setSession((prev) => applyEvalModelPreset(prev, preset.modelIds))}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="evals-model-pills">
+                {EVAL_MODELS.map((model) => {
+                  const selected = session.selectedModelIds.includes(model.id);
+                  return (
+                    <button
+                      key={model.id}
+                      type="button"
+                      className={`evals-model-pill${selected ? ' is-selected' : ''}`}
+                      aria-pressed={selected}
+                      disabled={loading}
+                      onClick={() => setSession((prev) => toggleEvalModel(prev, model.id))}
+                    >
+                      <span className="evals-model-pill-name">{model.label}</span>
+                      <span className="evals-model-pill-family">{model.family}</span>
+                      <span className="evals-model-pill-meta">
+                        {formatEvalPriceTag(model)} per 1M
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="evals-run-row">
+                <RunButton
+                  labels={RUN_LABELS.evals}
+                  state={runState}
+                  onClick={() => startRun()}
+                />
+                {loading && (
+                  <button
+                    type="button"
+                    className="evals-stop-btn"
+                    onClick={stopRun}
+                  >
+                    Stop run
+                  </button>
+                )}
+                <p className="evals-run-meta" role="status">
+                  {loading
+                    ? `${completedCellsCount} of ${totalCellsExpected} grades back…`
+                    : `${session.selectedModelIds.length} ${session.selectedModelIds.length === 1 ? 'model' : 'models'} × ${scenario.cases.length} cases (${expectedCalls} calls via Vercel AI Gateway)`}
+                </p>
+              </div>
+            </section>
+
+            {session.error && (
+              <p className="decision-error" role="alert" data-follow-edge="">
+                {session.error}
+              </p>
+            )}
+
+            {/* 3. Live Scorecard Matrix */}
+            {hasRun && (
+              <section
+                className="evals-card evals-board-card"
+                aria-label="Model scorecard"
+                data-follow-anchor="start"
+                data-follow-edge=""
+              >
+                <div className="evals-card-head evals-board-head">
+                  <div>
+                    <h2>Scorecard</h2>
+                    <p className="evals-board-sub">
+                      {loading
+                        ? 'Rows fill in as each model finishes. Tap any cell to inspect its reply and failing checks.'
+                        : 'Tap any cell to read the model’s exact reply and every check that passed or failed.'}
+                    </p>
+                  </div>
+                  <div className="evals-sort-group" role="group" aria-label="Sort models">
+                    <span className="evals-sort-label">Sort:</span>
+                    {SORT_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={`evals-sort-btn${session.sortBy === opt.id ? ' is-active' : ''}`}
+                        onClick={() => setSession((prev) => setEvalSort(prev, opt.id))}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="evals-board" role="table" aria-label="Eval results by model and test case">
+                  <div className="evals-board-row is-header" role="row">
+                    <div className="evals-col-model" role="columnheader">Model</div>
+                    {scenario.cases.map((c, idx) => (
+                      <div key={c.id} className="evals-col-case" role="columnheader">
+                        <span className="evals-col-case-num">Case {idx + 1}</span>
+                        <span className="evals-col-case-name">{c.shortLabel}</span>
+                      </div>
+                    ))}
+                    <div className="evals-col-score" role="columnheader">Score</div>
+                    <div className="evals-col-metric" role="columnheader">Avg time</div>
+                    <div className="evals-col-metric" role="columnheader">Cost</div>
+                  </div>
+
+                  {modelRows.map((row) => {
+                    const model = getEvalModel(row.modelId);
+                    const pct = row.totalCases > 0 ? Math.round((row.passedCases / row.totalCases) * 100) : 0;
+                    const scoreClass = !row.settled
+                      ? 'is-pending'
+                      : row.passedCases === row.totalCases
+                        ? 'is-perfect'
+                        : row.passedCases > 0
+                          ? 'is-mixed'
+                          : 'is-low';
+
+                    return (
+                      <div key={row.modelId} className="evals-board-row" role="row">
+                        <div className="evals-col-model" role="rowheader">
+                          <span className="evals-row-model-name">{model?.label ?? row.modelId}</span>
+                          <span className="evals-row-model-meta">
+                            {model?.family} · {model?.tier}
+                          </span>
+                        </div>
+
+                        <div className="evals-cases-cells">
+                          {scenario.cases.map((c, idx) => {
+                            const cell = session.cells[cellKey(row.modelId, c.id)] ?? null;
+                            const badge = cellBadge(cell);
+                            const isSelected = session.selectedCell?.modelId === row.modelId
+                              && session.selectedCell?.caseId === c.id;
+                            return (
+                              <div key={c.id} className="evals-col-case" role="cell">
+                                <button
+                                  type="button"
+                                  className={`evals-cell-btn is-${badge.kind}${isSelected ? ' is-selected' : ''}`}
+                                  disabled={!cell}
+                                  aria-pressed={isSelected}
+                                  aria-label={`${model?.label ?? row.modelId}, Case ${idx + 1} (${c.shortLabel}): ${badge.aria}`}
+                                  onClick={() => setSession((prev) => selectEvalCell(prev, row.modelId, c.id))}
+                                >
+                                  <span className="evals-cell-mobile-label">C{idx + 1}</span>
+                                  <span className="evals-cell-status">{badge.text}</span>
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="evals-col-score" role="cell">
+                          <div className="evals-score-top">
+                            <span className={`evals-score-num ${scoreClass}`}>
+                              {row.passedCases}/{row.totalCases}
+                            </span>
+                            <span className="evals-score-checks" title={`${row.passedChecks} of ${row.totalChecks} checks passed`}>
+                              {row.totalChecks > 0 ? `${row.passedChecks}/${row.totalChecks}` : '…'}
+                            </span>
+                          </div>
+                          <div className="evals-score-track" aria-hidden="true">
+                            <div
+                              className={`evals-score-fill ${scoreClass}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="evals-col-metric" role="cell">
+                          <span className="evals-metric-label">Avg</span>
+                          <span className="evals-metric-val">{formatEvalMs(row.avgMs)}</span>
+                        </div>
+
+                        <div className="evals-col-metric" role="cell">
+                          <span className="evals-metric-label">Cost</span>
+                          <span className="evals-metric-val">{formatEvalCost(row.totalCostUsd)}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* 4. Cell Inspector: exact reply + check-by-check grades */}
+            {inspectedCell && (
+              <section className="evals-card evals-inspector" aria-label="Selected cell inspection" data-follow-edge="">
+                <div className="evals-inspector-head">
+                  <div>
+                    <p className="evals-inspector-eyebrow">
+                      {inspectedCell.model.label} · {inspectedCell.testCase.title}
+                    </p>
+                    <h3 className="evals-inspector-title">
+                      {!inspectedCell.cell.ok
+                        ? 'Call did not finish'
+                        : inspectedCell.cell.passed
+                          ? `Passed all ${inspectedCell.cell.totalChecks} checks`
+                          : `Passed ${inspectedCell.cell.passedChecks} of ${inspectedCell.cell.totalChecks} checks`}
+                    </h3>
+                  </div>
+                  <div className="evals-inspector-stats">
+                    <span>{formatEvalMs(inspectedCell.cell.elapsedMs)}</span>
+                    {inspectedCell.cell.usage?.totalTokens != null && (
+                      <span>{inspectedCell.cell.usage.totalTokens} tokens</span>
+                    )}
+                    {inspectedCell.cell.cost?.usd != null && (
+                      <span>{formatEvalCost(inspectedCell.cell.cost.usd)}</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="evals-inspector-grid">
+                  <div className="evals-inspector-pane">
+                    <span className="evals-sub-label">Case input</span>
+                    <p className="evals-inspector-input">{inspectedCell.testCase.input}</p>
+
+                    <span className="evals-sub-label">Model reply</span>
+                    {inspectedCell.cell.ok ? (
+                      <pre className="evals-reply-well">{inspectedCell.cell.output || '(empty reply)'}</pre>
+                    ) : (
+                      <p className="decision-error" role="alert">{inspectedCell.cell.error}</p>
+                    )}
+                  </div>
+
+                  <div className="evals-inspector-pane">
+                    <span className="evals-sub-label">Check-by-check grades</span>
+                    {inspectedCell.cell.checks.length > 0 ? (
+                      <ul className="evals-grade-list">
+                        {inspectedCell.cell.checks.map((check) => (
+                          <li
+                            key={check.id}
+                            className={`evals-grade-item ${check.pass ? 'is-pass' : 'is-fail'}`}
+                          >
+                            <div className="evals-grade-row">
+                              <span className={`evals-grade-mark ${check.pass ? 'is-pass' : 'is-fail'}`}>
+                                {check.pass ? 'Pass' : 'Fail'}
+                              </span>
+                              <span className="evals-grade-label">{check.label}</span>
+                              <span className="evals-grade-kind">
+                                {check.kind === 'judge' ? 'Judge' : 'Code'}
+                              </span>
+                            </div>
+                            <p className="evals-grade-reason">{check.reason}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="evals-grade-empty">No checks ran because the model call returned an error.</p>
+                    )}
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* 5. Takeaway + Receipt + Exact Request + Now change something */}
+            {takeaway && (
+              <p className="evals-takeaway" data-follow-edge="">
+                {takeaway}
+              </p>
+            )}
+
+            {(receiptProps || session.request) && !loading && (
+              <div className="lab-after" data-follow-end="">
+                {receiptProps && <Receipt {...receiptProps} />}
+                {session.request && (
+                  <ExactRequest
+                    note="Sent from our server to Vercel AI Gateway using your selected models, system prompt, and test cases. API keys and auth headers are added on the server and never shown."
+                  >
+                    <pre className="evals-code">{formatJsonPretty(session.request)}</pre>
+                  </ExactRequest>
+                )}
+              </div>
+            )}
+
+            {hasRun && !loading && changeChips.length > 0 && (
+              <ChangeSomething
+                chips={changeChips.map((chip) => ({
+                  id: chip.id,
+                  label: chip.label,
+                  onClick: () => {
+                    if (chip.action === 'variant') {
+                      startRun({ variantId: chip.variantId });
+                    } else if (chip.action === 'preset') {
+                      startRun({ modelIds: chip.modelIds });
+                    }
+                  },
+                }))}
+                note="Each button re-runs the same test set with one change so you can see how prompts, judges, and model tiers shift the scorecard."
+              />
+            )}
+
+            <NextLab labId="evals" onOpenLab={onOpenLab} onHome={onHome} compact />
+          </div>
+        )}
+        <FollowTail {...follow.tail} />
+      </FollowProvider>
+    </div>
+  );
+});
+
+export default EvalsWorkbench;
