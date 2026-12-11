@@ -387,7 +387,7 @@
 
 .evals-board-row {
   display: grid;
-  grid-template-columns: minmax(136px, 1.4fr) repeat(var(--evals-case-count, 3), 62px) minmax(88px, 0.95fr) 62px 68px;
+  grid-template-columns: minmax(136px, 1.35fr) repeat(var(--evals-case-count, 3), 84px) minmax(84px, 0.9fr) 60px 66px;
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
