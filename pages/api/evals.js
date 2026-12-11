@@ -1,5 +1,5 @@
 // POST /api/evals — server-side multi-model eval runner for Lab 7 (Evals).
-// Routes up to 8 allowlisted models through Vercel AI Gateway (`ai` SDK's
+// Routes up to 10 allowlisted models through Vercel AI Gateway (`ai` SDK's
 // `generateText`, using VERCEL_OIDC_TOKEN on Vercel or AI_GATEWAY_API_KEY
 // locally) and streams NDJSON cell grades live as each model finishes.
 

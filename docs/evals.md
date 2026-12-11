@@ -9,35 +9,37 @@ One impressive reply tells you almost nothing about how a model holds up across 
 ## Try it
 
 1. Pick **Pull fields from warehouse notes**. Read the prompt, the three warehouse test cases, and the deterministic checks listed below them.
-2. Notice the eight models selected by default across Anthropic (Opus, Sonnet, Haiku), OpenAI, xAI Grok, Google Gemini (Hydrogen and Neon), and an open-weights Meta Llama model. Use the presets (**All 8 models**, **Anthropic ladder**, **Open & fast vs frontier**) or click individual model pills to narrow the set.
+2. Notice the ten models selected by default across Anthropic (Opus, Sonnet, Haiku), OpenAI (GPT-6.2 Sol plus 2024 baselines GPT-4o and GPT-4o mini), xAI Grok, Google Gemini (Hydrogen and Neon), and an open-weights Meta Llama model. Use the presets (**All 10 models**, **2024 vs 2026**, **Anthropic ladder**, **Open & fast vs frontier**) or click individual model pills to narrow the set.
 3. Press **Run the eval**. Every model runs the same three test cases through the Vercel AI Gateway, and each cell fills in on the scorecard as it finishes.
 4. Click any cell in the scorecard to inspect the raw reply alongside every check that passed or failed. Sort the table by **Model order**, **Pass rate**, **Speed**, or **Cost** to see the tradeoff between accuracy, latency and spend.
 5. Open **See the exact request** to inspect the prompt, cases, model IDs, and judge prompt our server ran.
-6. Try **Now change something** to switch prompt variants, swap the judge model on the rubric scenario, or compare a different model preset.
+6. Try **Now change something** to switch prompt variants, swap the judge model on the rubric scenario (including a 2024 GPT-4o mini judge), or compare 2024 vs 2026 models.
 
 ## Four ways to grade a model
 
 | Example | Grader kind | What it teaches |
 | --- | --- | --- |
 | Pull fields from warehouse notes | Code checks | Exact JSON shape, multi-update shift logs, pasted legacy JSON, and decoy-key resistance checked by code. |
-| Follow the refund rule | Rule checks | Six interacting policy rules: cumulative prior credits, 31-day May calendar math, item-only restocking fees, and spoofed overrides. |
-| Answer only from the table | Grounding checks | Filtered 11-row weighted defect rates, 12-row Feb-Apr cost gaps, and honest abstention when scrapped unit counts are missing. |
-| Grade an open-ended reply | Code + Judge model | Combining deterministic checks with a judge model, and watching how swapping the judge shifts scores. |
+| Hold policy & negative constraints | Rule + constraint checks | Six interacting refund rules plus stacked negative constraints (1 sentence, 12-22 words, order ID, six banned primed words) and spoofed overrides. |
+| Catch false premises & table traps | Grounding + abstention | Filtered 11-row weighted defect rates, rebutting a user’s confident false Q1 claim, and abstaining on a phantom clawback rule with a missing denominator. |
+| Grade an open-ended reply | Code + Judge model | Combining deterministic checks with a judge model, and watching how swapping to a 2024 judge shifts scores. |
 
 Code checks are fast, free, and repeatable. A judge model is flexible enough to grade tone and clarity, but it adds latency, cost, and its own bias (including self-preference bias when a judge grades its own replies).
 
-## The eight models
+## The ten models
 
-All eight models run through the Vercel AI Gateway on the server (`lib/evalsCatalog.js`):
+All ten models run through the Vercel AI Gateway on the server (`lib/evalsCatalog.js`):
 
 - `anthropic/claude-opus-5.5` — Anthropic Opus
 - `anthropic/claude-sonnet-5.5` — Anthropic Sonnet
 - `anthropic/claude-haiku-5.5` — Anthropic Haiku
-- `openai/gpt-6.2-sol` — OpenAI GPT
+- `openai/gpt-6.2-sol` — OpenAI GPT-6.2 Sol
 - `spacexai/grok-4.7` — xAI Grok
-- `google/gemini-4-hydrogen` — Google Gemini
+- `google/gemini-4-hydrogen` — Google Gemini Hydrogen
 - `google/gemini-4-neon` — Google Gemini Neon
 - `meta/llama-4-scout` — Meta Llama 4 Scout (open weights)
+- `openai/gpt-4o` — OpenAI GPT-4o (2024 flagship baseline)
+- `openai/gpt-4o-mini` — OpenAI GPT-4o mini (2024 small baseline)
 
 ## For maintainers
 

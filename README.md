@@ -33,7 +33,7 @@ Every lab has the same parts: a one-sentence lesson, four examples to pick from,
 - [Decide](docs/decision.md): a model that scores options and writes nothing.
 - [Agent](docs/agent.md): the tool call from Tools, repeated until the task is done.
 - [Analyze](docs/code.md): the model writes a small program and our server runs it on a saved table.
-- [Evals](docs/evals.md): one prompt and three test cases run across eight models and graded side by side.
+- [Evals](docs/evals.md): one prompt and three test cases run across ten models and graded side by side.
 - [Glossary](docs/glossary.md): every term in plain words.
 
 ### What it looks like
@@ -101,7 +101,7 @@ The page talks to eight routes on our server. They live in `pages/api/`.
 | `POST /api/code` | Analyze | Asks the model for code, runs it in a sandbox (a locked-down process) on a saved table, then asks the model for a write-up. |
 | `GET /api/code-table?datasetId=support-weeks` | Analyze | Returns every row of one saved table, for **Look at the saved table**. |
 | `POST /api/agent` | Agent | Runs the loop: the model asks for tools, our server runs them, until the model answers or the step limit is reached. |
-| `POST /api/evals` | Evals | Runs one server-owned prompt and three test cases across up to eight models through the Vercel AI Gateway, grades each cell, and streams the scorecard. |
+| `POST /api/evals` | Evals | Runs one server-owned prompt and three test cases across up to ten models through the Vercel AI Gateway, grades each cell, and streams the scorecard. |
 
 The three `GET` routes can be opened as a plain link: the two under `/api/call`, and `/api/code-table`. Every route in `pages/api/` is rate limited per address across a 1-minute burst window and a 10-minute sustained window (defined in `lib/rateLimit.js`), returning HTTP `429` with `Retry-After` when a caller exceeds the pace. `POST /api/chat` also caps conversation length and message size and keeps the system prompt on the server.
 
