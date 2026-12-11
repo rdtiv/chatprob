@@ -50,3 +50,7 @@ All ten models run through the Vercel AI Gateway on the server (`lib/evalsCatalo
 - **Logic.** `lib/evalsCatalog.js` holds the verified model list, presets and pricing; `lib/evalsScenarios.js` holds the four scenarios, prompt variants, deterministic graders and judge rubric parser; `lib/evalsRun.js` orchestrates bounded-concurrency runs with a run-level deadline; `lib/evalsSession.js` holds client reducer state and NDJSON parsing.
 - **Screen and styles.** `components/EvalsWorkbench.js` and `styles/evals.css`.
 - **Tests.** `lib/evalsScenarios.test.js`, `lib/evalsRun.test.js` and `lib/evalsSession.test.js`.
+
+## Reference
+
+- [Next.js Agent Evals](https://nextjs.org/evals) ([vercel/next-evals-oss](https://github.com/vercel/next-evals-oss)) — Vercel’s public benchmark for coding agents on real Next.js tasks, illustrating era comparisons (current vs previously measured models), excluding infrastructure errors from pass rates, and comparing base prompts against context-assisted (`AGENTS.md`) runs.
