@@ -63,7 +63,7 @@ function formatJsonPretty(value) {
   }
 }
 
-function liveModelSummary(modelId, cases, cells, settledSummary) {
+function liveModelSummary(modelId, cases, cells, settledSummary, runFinished = false) {
   if (settledSummary) return settledSummary;
   const bucket = cases
     .map((c) => cells[cellKey(modelId, c.id)])
@@ -71,7 +71,9 @@ function liveModelSummary(modelId, cases, cells, settledSummary) {
   const okCells = bucket.filter((c) => c.ok);
   const gradedCells = bucket.filter((c) => c.ok && typeof c.passed === 'boolean');
   const passedCases = gradedCells.filter((c) => c.passed === true).length;
-  const errorCases = bucket.length - gradedCells.length;
+  const errorCases = runFinished
+    ? cases.length - gradedCells.length
+    : bucket.length - gradedCells.length;
   const passedChecks = bucket.reduce((sum, c) => sum + (c.passedChecks ?? 0), 0);
   const totalChecks = bucket.reduce((sum, c) => sum + (c.totalChecks ?? 0), 0);
   const avgMs = okCells.length > 0
@@ -254,16 +256,18 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
     }
   }, [allowStart, scenario, session.scenarioId, session.variantId, session.selectedModelIds]);
 
+  const runFinished = session.status === 'done' || session.status === 'stopped';
+
   const modelRows = useMemo(() => {
     if (!scenario || !hasRun) return [];
     const summaries = session.runModels.map((modelId) =>
-      liveModelSummary(modelId, scenario.cases, session.cells, session.summaries[modelId]),
+      liveModelSummary(modelId, scenario.cases, session.cells, session.summaries[modelId], runFinished),
     );
     return rankModelSummaries(summaries, session.sortBy);
-  }, [scenario, hasRun, session.runModels, session.cells, session.summaries, session.sortBy]);
+  }, [scenario, hasRun, session.runModels, session.cells, session.summaries, session.sortBy, runFinished]);
 
   const totalCellsExpected = scenario ? session.runModels.length * scenario.cases.length : 0;
-  const completedCellsCount = Object.keys(session.cells).length;
+  const completedCellsCount = Object.values(session.cells).filter((c) => c && c.ok).length;
 
   const inspectedCell = useMemo(() => {
     if (!scenario || !session.selectedCell) return null;
@@ -278,7 +282,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
   const takeaway = useMemo(() => {
     if (!scenario || session.status !== 'done') return null;
     const summaries = session.runModels.map((id) =>
-      liveModelSummary(id, scenario.cases, session.cells, session.summaries[id]),
+      liveModelSummary(id, scenario.cases, session.cells, session.summaries[id], true),
     );
     return summarizeEvalRun(scenario, summaries, session.totals);
   }, [scenario, session.status, session.runModels, session.cells, session.summaries, session.totals]);
@@ -326,16 +330,19 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
     const tokenText = (totals.inputTokens || totals.outputTokens)
       ? formatTokenSummary(totals.inputTokens, totals.outputTokens)
       : null;
-    const judgeSuffix = totals.judgeCalls > 0
-      ? ` · incl. ${totals.judgeCalls} judge ${totals.judgeCalls === 1 ? 'call' : 'calls'}`
-      : '';
+    const modelCalls = (totals.completedCells ?? 0) + (totals.failedCells ?? 0);
+    const judgeCalls = totals.judgeCalls ?? 0;
+    const totalCalls = modelCalls + judgeCalls;
+    const callBreakdown = judgeCalls > 0
+      ? `${totalCalls} calls (${modelCalls} model + ${judgeCalls} judge)`
+      : `${modelCalls} ${modelCalls === 1 ? 'call' : 'calls'}`;
     const costText = totals.totalCostUsd != null
       ? totals.judgeCostUsd != null && totals.judgeCostUsd > 0
         ? `${formatEvalCost(totals.totalCostUsd)} (incl. ${formatEvalCost(totals.judgeCostUsd)} judge)`
         : formatEvalCost(totals.totalCostUsd)
       : null;
     return {
-      model: `${modelCount} ${modelCount === 1 ? 'model' : 'models'} · ${totals.completedCells + totals.failedCells} calls${judgeSuffix}`,
+      model: `${modelCount} ${modelCount === 1 ? 'model' : 'models'} · ${callBreakdown}`,
       time: formatEvalMs(totals.elapsedMs),
       tokens: tokenText,
       cost: costText,
@@ -343,7 +350,9 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
   }, [session.totals, session.runModels.length]);
 
   const runState = loading ? 'busy' : hasRun ? 'again' : 'idle';
-  const expectedCalls = scenario ? session.selectedModelIds.length * scenario.cases.length : 0;
+  const candidateCalls = scenario ? session.selectedModelIds.length * scenario.cases.length : 0;
+  const hasJudge = Boolean(scenario && variant && judgeModelForVariant(scenario, variant));
+  const expectedCalls = hasJudge ? candidateCalls * 2 : candidateCalls;
 
   return (
     <div
@@ -431,7 +440,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                 <h2>
                   Models to compare
                   <span className="evals-count-muted">
-                    {' '}({session.selectedModelIds.length} of {EVAL_MODELS.length})
+                    {' '}({session.selectedModelIds.length} of {EVAL_MODELS.length} · in/out per 1M)
                   </span>
                 </h2>
                 <div className="evals-presets" role="group" aria-label="Model presets">
@@ -472,7 +481,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                         className="evals-model-pill-meta"
                         title={`${formatEvalPriceTag(model)} per 1M input/output tokens`}
                       >
-                        {formatEvalPriceTag(model)} /1M
+                        {formatEvalPriceTag(model)}
                       </span>
                     </button>
                   );
@@ -496,8 +505,8 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                 )}
                 <p className="evals-run-meta">
                   {loading
-                    ? `${completedCellsCount} of ${totalCellsExpected} grades back…`
-                    : `${session.selectedModelIds.length} ${session.selectedModelIds.length === 1 ? 'model' : 'models'} × ${scenario.cases.length} cases (${expectedCalls} calls via Vercel AI Gateway)`}
+                    ? `${Object.keys(session.cells).length} of ${totalCellsExpected} grades back…`
+                    : `${session.selectedModelIds.length} ${session.selectedModelIds.length === 1 ? 'model' : 'models'} × ${scenario.cases.length} cases (${expectedCalls} calls${hasJudge ? ` incl. ${candidateCalls} judge` : ''} via Vercel AI Gateway)`}
                 </p>
                 <span className="evals-sr-only" role="status" aria-live="polite">
                   {statusAnnouncement}
@@ -512,7 +521,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
             )}
 
             {runBanner && (
-              <p className="evals-run-banner" role="status" data-follow-edge="">
+              <p className="evals-run-banner" data-follow-edge="">
                 {runBanner}
               </p>
             )}
@@ -576,7 +585,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                     const hasUnfinished = !row.settled && loading;
                     const scoreClass = hasUnfinished || denom === 0
                       ? 'is-pending'
-                      : row.passedCases === denom
+                      : row.passedCases === row.totalCases && (row.errorCases ?? 0) === 0
                         ? 'is-perfect'
                         : row.passedCases > 0
                           ? 'is-mixed'

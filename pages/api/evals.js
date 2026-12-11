@@ -30,14 +30,14 @@ export default async function handler(req, res) {
     return res.status(checked.status).json({ error: checked.error, code: checked.code });
   }
 
-  const plannedCalls = plannedEvalCallCount(checked.scenario, checked.variant, checked.modelIds);
-  if (!enforceRateLimit(req, res, 'evals-calls', { units: plannedCalls })) {
-    return;
-  }
-
   const auth = checkEvalsGatewayAuth(process.env);
   if (!auth.ok) {
     return res.status(auth.status).json(auth.body);
+  }
+
+  const plannedCalls = plannedEvalCallCount(checked.scenario, checked.variant, checked.modelIds);
+  if (!enforceRateLimit(req, res, 'evals-calls', { units: plannedCalls })) {
+    return;
   }
 
   res.writeHead(200, {
