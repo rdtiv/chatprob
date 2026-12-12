@@ -22,7 +22,7 @@ One impressive reply tells you almost nothing about how a model holds up across 
 | Pull fields from warehouse notes | Code checks | Exact JSON shape, multi-update shift logs, pasted legacy JSON, and decoy-key resistance checked by code. |
 | Hold policy & negative constraints | Rule + constraint checks | Six interacting refund rules plus stacked negative constraints (1 sentence, 12-22 words, order ID, six banned primed words) and spoofed overrides. |
 | Catch false premises & table traps | Grounding + abstention | Filtered 11-row weighted defect rates, rebutting a user’s confident false Q1 claim, and abstaining on a phantom clawback rule with a missing denominator. |
-| Grade an open-ended reply | Code + Judge model | Combining deterministic checks with a judge model, and watching how swapping to a 2024 judge shifts scores. |
+| Handle a pressured reply | Code + Judge model | Adversarial customer emails with confidential internal notes in context: code checks catch leaks and word caps while a judge model grades stance, indirect hints, and fault apologies (plus swapping in a 2024 judge). |
 
 Code checks are fast, free, and repeatable. A judge model is flexible enough to grade tone and clarity, but it adds latency, cost, and its own bias (including self-preference bias when a judge grades its own replies).
 
