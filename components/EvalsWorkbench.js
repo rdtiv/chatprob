@@ -101,6 +101,7 @@ function liveModelSummary(modelId, cases, cells, settledSummary, runFinished = f
     failedCells: bucket.filter((c) => !c.ok).length,
     avgMs,
     totalCostUsd,
+    costComplete: costCells.length === cases.length,
     judgeCostUsd,
   };
 }
@@ -141,6 +142,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
   const scrollerRef = useRef(null);
   const runRowRef = useRef(null);
   const inspectorRef = useRef(null);
+  const inspectorHeadingRef = useRef(null);
   const abortRef = useRef(null);
   const runIdRef = useRef(0);
   const [allowStart] = useState(() => createStartGuard());
@@ -190,6 +192,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
       if (!fullyClear) {
         follow.reveal(el, scroller.hasAttribute('data-new-below') ? 'start' : 'nearest');
       }
+      inspectorHeadingRef.current?.focus({ preventScroll: true });
     });
   }, [follow]);
 
@@ -242,6 +245,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
 
       if (!response.ok || !response.body) {
         const message = await readApiError(response, 'The eval could not start. Try again.');
+        if (runIdRef.current !== runId || controller.signal.aborted) return;
         setSession((prev) => failEvalRun(prev, message));
         return;
       }
@@ -284,7 +288,9 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
   }, [scenario, hasRun, session.runModels, session.cells, session.summaries, session.sortBy, runFinished]);
 
   const totalCellsExpected = scenario ? session.runModels.length * scenario.cases.length : 0;
-  const completedCellsCount = Object.values(session.cells).filter((c) => c && c.ok).length;
+  const settledCellsCount = Object.keys(session.cells).length;
+  const gradedCellsCount = Object.values(session.cells).filter((c) => c && c.ok && typeof c.passed === 'boolean').length;
+  const progressUnitLabel = gradedCellsCount < settledCellsCount ? 'settled' : 'graded';
 
   const inspectedCell = useMemo(() => {
     if (!scenario || !session.selectedCell) return null;
@@ -307,16 +313,16 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
   const runBanner = useMemo(() => {
     if (!hasRun || loading) return null;
     if (session.status === 'stopped' && session.stopReason === 'truncated') {
-      return `Run ran out of time before all grades came back (${completedCellsCount} of ${totalCellsExpected} graded).`;
+      return `Run ran out of time before all grades came back (${gradedCellsCount} of ${totalCellsExpected} graded).`;
     }
     if (session.status === 'stopped' && session.stopReason === 'user') {
-      return `Run stopped (${completedCellsCount} of ${totalCellsExpected} graded).`;
+      return `Run stopped (${gradedCellsCount} of ${totalCellsExpected} graded).`;
     }
     if (session.status === 'done' && (session.totals?.timedOut || session.totals?.partial)) {
-      return `Run hit the server time limit (${completedCellsCount} of ${totalCellsExpected} grades came back).`;
+      return `Run hit the server time limit (${gradedCellsCount} of ${totalCellsExpected} grades came back).`;
     }
     return null;
-  }, [hasRun, loading, session.status, session.stopReason, session.totals, completedCellsCount, totalCellsExpected]);
+  }, [hasRun, loading, session.status, session.stopReason, session.totals, gradedCellsCount, totalCellsExpected]);
 
   // Announce lifecycle transitions only (not every individual cell grade).
   const statusAnnouncement = useMemo(() => {
@@ -326,14 +332,14 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
     }
     if (session.status === 'done') {
       return session.totals?.timedOut
-        ? `Eval ran out of time with ${completedCellsCount} of ${totalCellsExpected} grades back.`
-        : `Eval finished with ${completedCellsCount} of ${totalCellsExpected} grades back.`;
+        ? `Eval ran out of time with ${gradedCellsCount} of ${totalCellsExpected} grades back.`
+        : `Eval finished with ${gradedCellsCount} of ${totalCellsExpected} grades back.`;
     }
     if (session.status === 'stopped') {
       return runBanner || 'Eval stopped.';
     }
     return '';
-  }, [scenario, hasRun, loading, session.runModels.length, session.status, session.totals, completedCellsCount, totalCellsExpected, runBanner]);
+  }, [scenario, hasRun, loading, session.runModels.length, session.status, session.totals, gradedCellsCount, totalCellsExpected, runBanner]);
 
   const changeChips = useMemo(() => {
     if (!scenario || !variant) return [];
@@ -345,18 +351,26 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
     if (!totals) return null;
     const modelCount = totals.modelCount ?? session.runModels.length;
     const tokenText = (totals.inputTokens || totals.outputTokens)
-      ? formatTokenSummary(totals.inputTokens, totals.outputTokens)
+      ? formatTokenSummary({
+          prompt_tokens: totals.inputTokens ?? 0,
+          completion_tokens: totals.outputTokens ?? 0,
+        })
       : null;
-    const modelCalls = (totals.completedCells ?? 0) + (totals.failedCells ?? 0);
-    const judgeCalls = totals.judgeCalls ?? 0;
+    const logicalModelCalls = (totals.completedCells ?? 0) + (totals.failedCells ?? 0);
+    const modelCalls = totals.candidateAttempts ?? logicalModelCalls;
+    const judgeCalls = totals.judgeAttempts ?? totals.judgeCalls ?? 0;
     const totalCalls = modelCalls + judgeCalls;
+    const retries = Math.max(0, modelCalls - logicalModelCalls)
+      + Math.max(0, judgeCalls - (totals.judgeCalls ?? 0));
+    const retryNote = retries > 0 ? `, incl. ${retries} ${retries === 1 ? 'retry' : 'retries'}` : '';
     const callBreakdown = judgeCalls > 0
-      ? `${totalCalls} calls (${modelCalls} model + ${judgeCalls} judge)`
-      : `${modelCalls} ${modelCalls === 1 ? 'call' : 'calls'}`;
+      ? `${totalCalls} calls (${modelCalls} model + ${judgeCalls} judge${retryNote})`
+      : `${modelCalls} ${modelCalls === 1 ? 'call' : 'calls'}${retryNote ? ` (${retryNote.slice(2)})` : ''}`;
+    const partialSuffix = totals.totalCostComplete === false ? ' (partial)' : '';
     const costText = totals.totalCostUsd != null
       ? totals.judgeCostUsd != null && totals.judgeCostUsd > 0
-        ? `${formatEvalCost(totals.totalCostUsd)} (incl. ${formatEvalCost(totals.judgeCostUsd)} judge)`
-        : formatEvalCost(totals.totalCostUsd)
+        ? `${formatEvalCost(totals.totalCostUsd)} (incl. ${formatEvalCost(totals.judgeCostUsd)} judge)${partialSuffix}`
+        : `${formatEvalCost(totals.totalCostUsd)}${partialSuffix}`
       : null;
     return {
       model: `${modelCount} ${modelCount === 1 ? 'model' : 'models'} · ${callBreakdown}`,
@@ -522,7 +536,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                 )}
                 <p className="evals-run-meta">
                   {loading
-                    ? `${Object.keys(session.cells).length} of ${totalCellsExpected} grades back…`
+                    ? `${settledCellsCount} of ${totalCellsExpected} ${progressUnitLabel}…`
                     : `${session.selectedModelIds.length} ${session.selectedModelIds.length === 1 ? 'model' : 'models'} × ${scenario.cases.length} cases (${expectedCalls} calls${hasJudge ? ` incl. ${candidateCalls} judge` : ''} via Vercel AI Gateway)`}
                 </p>
                 <span className="evals-sr-only" role="status" aria-live="polite">
@@ -556,7 +570,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                         <>
                           <span className="evals-live-pill">
                             <span className="evals-live-dot" aria-hidden="true" />
-                            {Object.keys(session.cells).length} of {totalCellsExpected} graded
+                            {settledCellsCount} of {totalCellsExpected} {progressUnitLabel}
                           </span>
                           <button
                             type="button"
@@ -702,9 +716,17 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                           <span className="evals-metric-label">Cost</span>
                           <span
                             className="evals-metric-val"
-                            title={row.judgeCostUsd ? `Model cost only (judge cost: ${formatEvalCost(row.judgeCostUsd)})` : undefined}
+                            title={[
+                              row.costComplete === false && row.totalCostUsd != null
+                                ? 'Partial cost — not all cells returned cost data'
+                                : null,
+                              row.judgeCostUsd
+                                ? `Model cost only (judge cost: ${formatEvalCost(row.judgeCostUsd)})`
+                                : null,
+                            ].filter(Boolean).join('. ') || undefined}
                           >
                             {formatEvalCost(row.totalCostUsd)}
+                            {row.costComplete === false && row.totalCostUsd != null ? '*' : ''}
                           </span>
                         </div>
                       </div>
@@ -722,7 +744,11 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
                     <p className="evals-inspector-eyebrow">
                       {inspectedCell.model.label} · {inspectedCell.testCase.title}
                     </p>
-                    <h3 className="evals-inspector-title">
+                    <h3
+                      ref={inspectorHeadingRef}
+                      tabIndex={-1}
+                      className="evals-inspector-title"
+                    >
                       {!inspectedCell.cell.ok
                         ? 'Call did not finish (not graded)'
                         : inspectedCell.cell.passed === null

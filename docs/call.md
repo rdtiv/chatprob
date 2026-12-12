@@ -34,7 +34,7 @@ The receipt line reads `No model involved · status 200 in 94 ms · free`. Your 
 | `502` | The weather service our server asks did not answer properly. |
 | `503` | The weather key is not set on the server. |
 
-Next: [Generate](generate.md), lab 2 of 6, where a language model answers the question this program could not.
+Next: [Generate](generate.md), lab 2 of 7, where a language model answers the question this program could not.
 
 ## For maintainers
 

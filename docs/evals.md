@@ -43,7 +43,7 @@ All ten models run through the Vercel AI Gateway on the server (`lib/evalsCatalo
 
 ## For maintainers
 
-- **Route.** `POST /api/evals` streams one NDJSON event per line: `start` (scenario, models, and exact request), `cell` (as each model/case pair finishes and is graded), `model_done` (per-model rollup once all cases for that model finish), `done` (final totals, plus `partial` / `timedOut` if the 50 s run deadline fires), and `error` (on invalid input or stream failure).
+- **Route.** `POST /api/evals` rejects invalid requests with HTTP `400` JSON before streaming, and otherwise streams one NDJSON event per line: `start` (scenario, models, and exact request), `cell` (as each model/case pair finishes and is graded), `model_done` (per-model rollup once all cases for that model finish), `done` (final totals, plus `partial` / `timedOut` if the 54 s run deadline fires), and `error` (on stream failure).
 - **What the page sends.** Only allowlisted IDs: `scenarioId`, `variantId`, and `modelIds`. Judge selection is driven by `variantId` rather than a client-supplied model field. Unknown fields (including `judgeModelId`) and custom prompts, cases, or rubrics are refused with status `400` so the route cannot be used as an open proxy.
 - **Rate limits.** Enforces both the per-request edge/app policy (`RATE_LIMITS.evals`) and an app-layer upstream call budget (`EVALS_CALL_POLICY`) weighted by planned model + judge calls.
 - **Gateway auth.** Uses the Vercel AI SDK (`ai`, whose bundled gateway routes `"provider/model"` IDs) with `AI_GATEWAY_API_KEY`, or Vercel OIDC (`VERCEL_OIDC_TOKEN`) on Vercel. Every call passes `zeroDataRetention: true`.

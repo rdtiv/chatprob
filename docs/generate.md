@@ -25,7 +25,7 @@ The remaining example, **One prompt, three replies**, asks for two metaphors for
 
 For the long version, with every control and every number explained in order, read [Inside ChatProb](inside-chatprob.md).
 
-Next: [Tools](tools.md), lab 3 of 6, where the model writes a request and our server runs it.
+Next: [Tools](tools.md), lab 3 of 7, where the model writes a request and our server runs it.
 
 ## For maintainers
 

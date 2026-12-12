@@ -34,7 +34,7 @@ The other examples: **Is weather still holding Beacon's order?** mixes made-up r
 - **The step limit is enforced by our server.** It is not a polite request in the prompt. At the limit, our server sends one last request that does not allow tool calls.
 - **Correct facts can still lead to a wrong answer.** A tool returns what it was asked for. The model chooses what to ask and how to read the result. The weather tool shows this: the weather service matches place names loosely, so a wrong or vague name gets real weather for somewhere else. When that happens, the step's card adds an **Asked for** row and a note naming the place that answered, and the tool result tells the model the same.
 
-Next: [Analyze](code.md), lab 6 of 6, where no fixed tool fits and the model writes a small program on the fly.
+Next: [Analyze](code.md), lab 6 of 7, where no fixed tool fits and the model writes a small program on the fly.
 
 ## For maintainers
 

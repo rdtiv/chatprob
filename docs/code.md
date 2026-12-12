@@ -52,3 +52,5 @@ Every row is made up. The last table is saved Denver weather, so "what is it rig
 - **Fixtures.** `lib/codeAnalysis/` has one fixed function per table. The tests use them to pin the patterns planted in the data, such as the billing jump in week 8. The page does not call them.
 - **Screen.** `components/CodeWorkbench.js`.
 - **Tests.** `lib/codeRun.test.js`, `lib/codeMarkdown.test.js`, `lib/codeSandbox.test.js`, `lib/codeSession.test.js` and `lib/codeAnalysis.test.js`.
+
+Next: [Evals](evals.md), lab 7 of 7, where the same test cases run across models and code or judge checks grade every answer.

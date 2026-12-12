@@ -31,7 +31,7 @@ The receipt line counts both requests, for example `gpt-4o-mini-2024-07-18 · 3.
 - **The weather in stage 3 is real.** It was read from a weather service a moment ago. The model's sentence about it in stage 4 is still writing, and it can misread the data.
 - **Our server is in charge.** It chose which tool to describe, checked what the model asked for, and ran at most three tool calls. A model that asks for something is not a model that did something.
 
-Next: [Decide](decision.md), lab 4 of 6, a model that scores options and writes nothing.
+Next: [Decide](decision.md), lab 4 of 7, a model that scores options and writes nothing.
 
 ## For maintainers
 

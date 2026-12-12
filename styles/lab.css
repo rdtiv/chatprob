@@ -616,7 +616,9 @@
 
 @media (prefers-reduced-transparency: reduce) {
   .new-below-pill {
-    background: var(--surface);
+    --glass-bg: var(--surface);
+    --glass-bg-hover: var(--surface-2);
+    background: var(--glass-bg);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
