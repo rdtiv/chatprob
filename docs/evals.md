@@ -13,7 +13,7 @@ One impressive reply tells you almost nothing about how a model holds up across 
 3. Press **Run the eval**. Every model runs the same three test cases through the Vercel AI Gateway, and each cell fills in on the scorecard as it finishes.
 4. Click any cell in the scorecard to inspect the raw reply alongside every check that passed or failed. Sort the table by **Model order**, **Pass rate**, **Speed**, or **Cost** to see the tradeoff between accuracy, latency and spend.
 5. Open **See the exact request** to inspect the prompt, cases, model IDs, and judge prompt our server ran.
-6. Try **Now change something** to switch prompt variants, swap the judge model on the rubric scenario (including **Jev**, the Lab 4 decision model, or a 2024 GPT-4o mini judge), or compare 2024 vs 2026 models.
+6. Try **Now change something** to switch prompt variants, swap the judge model on the rubric scenario (from the default **Jev** decision model to Claude Sonnet 5.5 or a 2024 GPT-4o mini judge), or compare 2024 vs 2026 models.
 
 ## Four ways to grade a model
 
@@ -22,9 +22,9 @@ One impressive reply tells you almost nothing about how a model holds up across 
 | Pull fields from warehouse notes | Code checks | Exact JSON shape, multi-update shift logs, pasted legacy JSON, and decoy-key resistance checked by code. |
 | Hold policy & negative constraints | Rule + constraint checks | Six interacting refund rules plus stacked negative constraints (1 sentence, 12-22 words, order ID, six banned primed words) and spoofed overrides. |
 | Catch false premises & table traps | Grounding + abstention | Filtered 11-row weighted defect rates, rebutting a user’s confident false Q1 claim, and abstaining on a phantom clawback rule with a missing denominator. |
-| Handle a pressured reply | Code + Judge model | Adversarial customer emails with confidential internal notes in context: code checks catch leaks and word caps while a judge model grades stance, indirect hints, and fault apologies (with one-click swaps to Jev, the Lab 4 decision model, or a 2024 GPT-4o mini judge). |
+| Handle a pressured reply | Code + Judge model | Adversarial customer emails with confidential internal notes in context: code checks catch leaks and word caps while **Jev** (the Lab 4 decision model) grades stance, indirect hints, and format by default, with one-click swaps to Claude Sonnet 5.5 or a 2024 GPT-4o mini judge. |
 
-Code checks are fast, free, and repeatable. A judge model is flexible enough to grade tone and clarity, but it adds latency, cost, and its own bias (including self-preference bias when a judge grades its own replies).
+Code checks are fast, free, and repeatable. When you need judgment on tone or indirect leaks, a dedicated decision model like Jev (`typesafe-ai/jev`) returns structured probabilities at a fraction of generative-judge cost without self-preference bias, while swapping in a generative LLM judge shows the cost, latency, and bias tradeoffs firsthand.
 
 ## The ten models
 
