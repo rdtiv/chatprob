@@ -60,7 +60,7 @@ A plain-text format for labeled data, written as names and values inside braces,
 
 ## judge model
 
-A second language model used to grade open-ended replies against a written rubric when code checks alone cannot measure quality. See [Evals](evals.md).
+A second model — either a dedicated decision model such as `typesafe-ai/jev` or a language model — used to grade open-ended replies against a written rubric when code checks alone cannot measure quality. See [Evals](evals.md).
 
 ## language model (LLM)
 
