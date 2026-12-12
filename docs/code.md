@@ -1,6 +1,6 @@
 # Analyze
 
-Lab 6 of 6. Open it at `/?mode=analyze`. Older links that say `code` open the same lab.
+Lab 6 of 7. Open it at `/?mode=analyze`. Older links that say `code` open the same lab.
 
 A language model is poor at arithmetic over many rows. It is good at writing a small program that does the arithmetic. In this lab you ask a question about a saved table, the model writes code, our server runs the code on every row, and the model then explains the result.
 
@@ -52,3 +52,5 @@ Every row is made up. The last table is saved Denver weather, so "what is it rig
 - **Fixtures.** `lib/codeAnalysis/` has one fixed function per table. The tests use them to pin the patterns planted in the data, such as the billing jump in week 8. The page does not call them.
 - **Screen.** `components/CodeWorkbench.js`.
 - **Tests.** `lib/codeRun.test.js`, `lib/codeMarkdown.test.js`, `lib/codeSandbox.test.js`, `lib/codeSession.test.js` and `lib/codeAnalysis.test.js`.
+
+Next: [Evals](evals.md), lab 7 of 7, where the same test cases run across models and code or judge checks grade every answer.

@@ -1,6 +1,6 @@
 # Call
 
-Lab 1 of 6. Open it at `/?mode=call`.
+Lab 1 of 7. Open it at `/?mode=call`.
 
 An API call is a question one program asks another, in a strict format. The answer comes back as data, not as prose. No language model is involved in this lab, which is the point: you see what ordinary software does before a model enters the picture.
 
@@ -34,7 +34,7 @@ The receipt line reads `No model involved · status 200 in 94 ms · free`. Your 
 | `502` | The weather service our server asks did not answer properly. |
 | `503` | The weather key is not set on the server. |
 
-Next: [Generate](generate.md), lab 2 of 6, where a language model answers the question this program could not.
+Next: [Generate](generate.md), lab 2 of 7, where a language model answers the question this program could not.
 
 ## For maintainers
 

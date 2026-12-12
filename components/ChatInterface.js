@@ -57,6 +57,7 @@ import ToolsWorkbench from './ToolsWorkbench';
 import DecisionWorkbench from './DecisionWorkbench';
 import CodeWorkbench from './CodeWorkbench';
 import AgentWorkbench from './AgentWorkbench';
+import EvalsWorkbench from './EvalsWorkbench';
 import LandingOverview from './LandingOverview';
 import BrandMark from './BrandMark';
 
@@ -114,6 +115,7 @@ export default function ChatInterface() {
   const [decisionDirty, setDecisionDirty] = useState(false);
   const [codeDirty, setCodeDirty] = useState(false);
   const [agentDirty, setAgentDirty] = useState(false);
+  const [evalsDirty, setEvalsDirty] = useState(false);
   const [agentResetSignal, setAgentResetSignal] = useState(0);
   const [storageReady, setStorageReady] = useState(false);
   const [lessonOpen, setLessonOpen] = useState(false);
@@ -148,6 +150,7 @@ export default function ChatInterface() {
   const toolsRef = useRef(null);
   const decisionRef = useRef(null);
   const codeRef = useRef(null);
+  const evalsRef = useRef(null);
 
   const setTemperature = useCallback((t) => setSampling((s) => ({ ...s, temperature: t })), []);
   const setTopP = useCallback((next) => setSampling((s) => ({ ...s, topP: next })), []);
@@ -749,7 +752,9 @@ export default function ChatInterface() {
             ? agentDirty
             : mode === 'code'
               ? codeDirty
-              : false;
+              : mode === 'evals'
+                ? evalsDirty
+                : false;
 
   useEffect(() => {
     if (!canReset && resetArmed) {
@@ -765,6 +770,7 @@ export default function ChatInterface() {
       else if (mode === 'call') callRef.current?.reset();
       else if (mode === 'tools') toolsRef.current?.reset();
       else if (mode === 'code') codeRef.current?.reset();
+      else if (mode === 'evals') evalsRef.current?.reset();
       else if (mode === 'agent') setAgentResetSignal((n) => n + 1);
       else decisionRef.current?.reset();
       return;
@@ -1082,6 +1088,13 @@ export default function ChatInterface() {
           ref={codeRef}
           hidden={mode !== 'code'}
           onDirtyChange={setCodeDirty}
+          onOpenLab={switchMode}
+          onHome={goHome}
+        />
+        <EvalsWorkbench
+          ref={evalsRef}
+          hidden={mode !== 'evals'}
+          onDirtyChange={setEvalsDirty}
           onOpenLab={switchMode}
           onHome={goHome}
         />

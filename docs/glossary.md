@@ -1,6 +1,6 @@
 # Glossary
 
-Every term the six labs and [Inside ChatProb](inside-chatprob.md) use, in alphabetical order. Each entry starts with a plain definition and ends with the lab page or the walkthrough chapter that first needs it. The walkthrough also uses bold for the labels you will see on screen and for the rules of its one sitting; only the terms below are glossary terms.
+Every term the seven labs and [Inside ChatProb](inside-chatprob.md) use, in alphabetical order. Each entry starts with a plain definition and ends with the lab page or the walkthrough chapter that first needs it. The walkthrough also uses bold for the labels you will see on screen and for the rules of its one sitting; only the terms below are glossary terms.
 
 ## agent
 
@@ -30,6 +30,10 @@ A model that reads a situation and returns a score for each option you listed, a
 
 The model's output at one position: a probability for every token in the vocabulary, all summing to 100%. Next-token prediction produces the distribution; sampling picks one token from it. See [chapter 3](inside-chatprob.md#3-reshaping-the-odds).
 
+## eval
+
+A repeatable test that runs the same prompt and fixed test cases across one or more models and grades every reply with explicit checks. See [Evals](evals.md).
+
 ## fork point
 
 The first token at which the three replies to one prompt differ. Everything before it was identical: the same prompt and the same weights led to the same picks, until one pick differed. The app rings it. See [chapter 5](inside-chatprob.md#5-three-replies-from-one-prompt).
@@ -37,6 +41,10 @@ The first token at which the three replies to one prompt differ. Everything befo
 ## frozen candidate set
 
 The rows of a word's card, fixed when the card opens from the logprobs the API returned: the top-5 candidates above half a percent plus the landed token. Moving the temperature slider never adds or removes a row, only rescales the what-if odds among them. Moving top-p is the same rule: rows stay, and the ones that fall outside the nucleus dim. See [chapter 4](inside-chatprob.md#4-what-else-it-weighed).
+
+## grader
+
+A rule, program, or rubric that scores a model's reply as pass or fail on each test case of an eval. See [Evals](evals.md).
 
 ## hidden state
 
@@ -49,6 +57,10 @@ The tokens in a request: system prompt, every replayed message, the message fram
 ## JSON
 
 A plain-text format for labeled data, written as names and values inside braces, such as `{"city": "Denver"}`. See [Call](call.md).
+
+## judge model
+
+A second language model used to grade open-ended replies against a written rubric when code checks alone cannot measure quality. See [Evals](evals.md).
 
 ## language model (LLM)
 

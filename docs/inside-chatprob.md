@@ -1,8 +1,8 @@
 # Inside ChatProb
 
-A walkthrough of **Generate**, lab 2 of 6, from the first word you type to the moment the model needs a fact it cannot know. Ten chapters, one sitting, every term defined the first time you need it. Generate is where a language model (LLM) writes token by token. The other five labs have their own short pages: [Call](call.md), [Tools](tools.md), [Decide](decision.md), [Agent](agent.md) and [Analyze](code.md).
+A walkthrough of **Generate**, lab 2 of 7, from the first word you type to the moment the model needs a fact it cannot know. Ten chapters, one sitting, every term defined the first time you need it. Generate is where a language model (LLM) writes token by token. The other six labs have their own short pages: [Call](call.md), [Tools](tools.md), [Decide](decision.md), [Agent](agent.md), [Analyze](code.md) and [Evals](evals.md).
 
-The [README](../README.md) is the map: the six labs, how to run the site, and where things live in the code. This document is the path through one lab: the order to meet its features in so that each one explains the next.
+The [README](../README.md) is the map: the seven labs, how to run the site, and where things live in the code. This document is the path through one lab: the order to meet its features in so that each one explains the next.
 
 Terms in **bold** are defined on first use and collected in the [glossary](glossary.md).
 
