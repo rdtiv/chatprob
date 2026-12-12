@@ -3,7 +3,7 @@
 // `generateText`, using VERCEL_OIDC_TOKEN on Vercel or AI_GATEWAY_API_KEY
 // locally) and streams NDJSON cell grades live as each model finishes.
 
-import { generateText } from 'ai';
+import { experimental_evaluate, generateText } from 'ai';
 import {
   checkEvalsGatewayAuth,
   plannedEvalCallCount,
@@ -60,6 +60,7 @@ export default async function handler(req, res) {
   try {
     await streamEvalsRun(req.body, {
       generateText,
+      evaluate: experimental_evaluate,
       signal: controller.signal,
       emit,
     });

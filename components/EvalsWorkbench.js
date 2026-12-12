@@ -368,7 +368,7 @@ const EvalsWorkbench = forwardRef(function EvalsWorkbench(
 
   const runState = loading ? 'busy' : hasRun ? 'again' : 'idle';
   const candidateCalls = scenario ? session.selectedModelIds.length * scenario.cases.length : 0;
-  const hasJudge = Boolean(scenario && variant && judgeModelForVariant(scenario, variant));
+  const hasJudge = Boolean(scenario && variant && judgeModelForVariant(variant));
   const expectedCalls = hasJudge ? candidateCalls * 2 : candidateCalls;
 
   return (
