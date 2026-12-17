@@ -1,6 +1,6 @@
 # Evals
 
-Lab 7 of 7. Open it at `/?mode=evals`. Older links that say `eval` or `evaluations` open the same lab.
+Lab 8 of 8. Open it at `/?mode=evals`. Older links that say `eval` or `evaluations` open the same lab.
 
 One impressive reply tells you almost nothing about how a model holds up across real inputs. An eval gives a fixed set of test cases and a repeatable grader to several models at once, so you can compare accuracy, speed and cost side by side instead of guessing from a single chat turn.
 
@@ -22,7 +22,7 @@ One impressive reply tells you almost nothing about how a model holds up across 
 | Pull fields from warehouse notes | Code checks | Exact JSON shape, multi-update shift logs, pasted legacy JSON, and decoy-key resistance checked by code. |
 | Hold policy & negative constraints | Rule + constraint checks | Six interacting refund rules plus stacked negative constraints (1 sentence, 12-22 words, order ID, six banned primed words) and spoofed overrides. |
 | Catch false premises & table traps | Grounding + abstention | Filtered 11-row weighted defect rates, rebutting a user’s confident false Q1 claim, and abstaining on a phantom clawback rule with a missing denominator. |
-| Handle a pressured reply | Code + Judge model | Adversarial customer emails with confidential internal notes in context: code checks catch leaks and word caps while **Jev** (the Lab 4 decision model) grades stance, indirect hints, and format by default, with one-click swaps to Claude Sonnet 5.5 or a 2024 GPT-4o mini judge. |
+| Handle a pressured reply | Code + Judge model | Adversarial customer emails with confidential internal notes in context: code checks catch leaks and word caps while **Jev** (the Lab 5 decision model) grades stance, indirect hints, and format by default, with one-click swaps to Claude Sonnet 5.5 or a 2024 GPT-4o mini judge. |
 
 Code checks are fast, free, and repeatable. When you need judgment on tone or indirect leaks, a dedicated decision model like Jev (`typesafe-ai/jev`) returns structured probabilities at a fraction of generative-judge cost without self-preference bias, while swapping in a generative LLM judge shows the cost, latency, and bias tradeoffs firsthand.
 

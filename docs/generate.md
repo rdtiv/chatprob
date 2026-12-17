@@ -1,6 +1,6 @@
 # Generate
 
-Lab 2 of 7. Open it at `/?mode=generate`.
+Lab 2 of 8. Open it at `/?mode=generate`.
 
 A language model (LLM) writes its reply one token at a time. A token is a word-piece: a short word, or part of a longer one. For each token the model has a list of odds, and it picks from that list. This lab shows the list.
 
@@ -13,7 +13,7 @@ A language model (LLM) writes its reply one token at a time. A token is a word-p
 3. Use the tabs **1**, **2** and **3** above the reply. The one request was answered three times. A ring marks the first token where the replies part ways.
 4. Under **Now change something**, press **Set temperature to 0**. The same prompt is sent again with one control changed, so you can compare the new reply with the old one. Temperature sets how often the model takes a less likely token. **Set temperature to 1.5** pushes the other way.
 5. Go back with **← All examples** and pick **Tell it your name, then make it forget**. It sends "My name is Ada. Remember it." Press **Ask for your name back**, then **Now make it forget**. The model has no memory of its own. It knows only what is sent again with each request, so when the earlier turn is left out, the name is gone.
-6. Pick **Ask about today**. The question is "What's the weather in Denver right now?" The model cannot look anything up, so read what it says. **Give it a tool →** opens lab 3, where it gets one.
+6. Pick **Ask about today**. The question is "What's the weather in Denver right now?" The model cannot look anything up, so read what it says. **Give it a tool →** opens lab 4, where it gets one.
 
 The remaining example, **One prompt, three replies**, asks for two metaphors for rain, a prompt where the three replies usually differ early.
 
@@ -25,7 +25,7 @@ The remaining example, **One prompt, three replies**, asks for two metaphors for
 
 For the long version, with every control and every number explained in order, read [Inside ChatProb](inside-chatprob.md).
 
-Next: [Tools](tools.md), lab 3 of 7, where the model writes a request and our server runs it.
+Next: [Prompt](prompt.md), lab 3 of 8, where you place a system prompt ahead of your message and watch the voice, odds and variation shift side by side.
 
 ## For maintainers
 

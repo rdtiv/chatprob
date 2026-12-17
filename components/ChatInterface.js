@@ -53,6 +53,7 @@ import ChangeSomething from './lab/ChangeSomething';
 import NextLab from './lab/NextLab';
 import LabStepper from './lab/LabStepper';
 import CallWorkbench from './CallWorkbench';
+import PromptWorkbench from './PromptWorkbench';
 import ToolsWorkbench from './ToolsWorkbench';
 import DecisionWorkbench from './DecisionWorkbench';
 import CodeWorkbench from './CodeWorkbench';
@@ -111,6 +112,7 @@ export default function ChatInterface() {
   const [legendWhyOpen, setLegendWhyOpen] = useState(false);
   const [resetArmed, setResetArmed] = useState(false);
   const [callDirty, setCallDirty] = useState(false);
+  const [promptDirty, setPromptDirty] = useState(false);
   const [toolsDirty, setToolsDirty] = useState(false);
   const [decisionDirty, setDecisionDirty] = useState(false);
   const [codeDirty, setCodeDirty] = useState(false);
@@ -147,6 +149,7 @@ export default function ChatInterface() {
   const unmountedRef = useRef(false);
   const resetArmedTimeoutRef = useRef(null);
   const callRef = useRef(null);
+  const promptRef = useRef(null);
   const toolsRef = useRef(null);
   const decisionRef = useRef(null);
   const codeRef = useRef(null);
@@ -744,17 +747,19 @@ export default function ChatInterface() {
     ? messages.length > 0 || isLoading
     : mode === 'call'
       ? callDirty
-      : mode === 'tools'
-        ? toolsDirty
-        : mode === 'decision'
-          ? decisionDirty
-          : mode === 'agent'
-            ? agentDirty
-            : mode === 'code'
-              ? codeDirty
-              : mode === 'evals'
-                ? evalsDirty
-                : false;
+      : mode === 'prompt'
+        ? promptDirty
+        : mode === 'tools'
+          ? toolsDirty
+          : mode === 'decision'
+            ? decisionDirty
+            : mode === 'agent'
+              ? agentDirty
+              : mode === 'code'
+                ? codeDirty
+                : mode === 'evals'
+                  ? evalsDirty
+                  : false;
 
   useEffect(() => {
     if (!canReset && resetArmed) {
@@ -768,6 +773,7 @@ export default function ChatInterface() {
       disarmReset();
       if (mode === 'llm') clearChat();
       else if (mode === 'call') callRef.current?.reset();
+      else if (mode === 'prompt') promptRef.current?.reset();
       else if (mode === 'tools') toolsRef.current?.reset();
       else if (mode === 'code') codeRef.current?.reset();
       else if (mode === 'evals') evalsRef.current?.reset();
@@ -1067,6 +1073,13 @@ export default function ChatInterface() {
           ref={callRef}
           hidden={mode !== 'call'}
           onDirtyChange={setCallDirty}
+          onOpenLab={switchMode}
+          onHome={goHome}
+        />
+        <PromptWorkbench
+          ref={promptRef}
+          hidden={mode !== 'prompt'}
+          onDirtyChange={setPromptDirty}
           onOpenLab={switchMode}
           onHome={goHome}
         />
