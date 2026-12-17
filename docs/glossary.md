@@ -192,7 +192,7 @@ Forwarding each token to the browser as it is produced, rather than holding the 
 
 ## system prompt
 
-A message with the role `system`, placed before the conversation, that instructs the model without being part of what you said. This app's asks for varied wording and short answers, and the server adds it to every request after any truncation. See [chapter 5](inside-chatprob.md#5-three-replies-from-one-prompt).
+A message with the role `system`, placed before the conversation, that shifts token odds from word 1 to steer voice, format and boundaries while remaining text rather than enforced code. See [Prompt](prompt.md) and [chapter 5](inside-chatprob.md#5-three-replies-from-one-prompt).
 
 ## temperature
 

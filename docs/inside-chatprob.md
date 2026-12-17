@@ -1,8 +1,8 @@
 # Inside ChatProb
 
-A walkthrough of **Generate**, lab 2 of 7, from the first word you type to the moment the model needs a fact it cannot know. Ten chapters, one sitting, every term defined the first time you need it. Generate is where a language model (LLM) writes token by token. The other six labs have their own short pages: [Call](call.md), [Tools](tools.md), [Decide](decision.md), [Agent](agent.md), [Analyze](code.md) and [Evals](evals.md).
+A walkthrough of **Generate**, lab 2 of 8, from the first word you type to the moment the model needs a fact it cannot know. Ten chapters, one sitting, every term defined the first time you need it. Generate is where a language model (LLM) writes token by token. The other seven labs have their own short pages: [Call](call.md), [Prompt](prompt.md), [Tools](tools.md), [Decide](decision.md), [Agent](agent.md), [Analyze](code.md) and [Evals](evals.md).
 
-The [README](../README.md) is the map: the seven labs, how to run the site, and where things live in the code. This document is the path through one lab: the order to meet its features in so that each one explains the next.
+The [README](../README.md) is the map: the eight labs, how to run the site, and where things live in the code. This document is the path through one lab: the order to meet its features in so that each one explains the next.
 
 Terms in **bold** are defined on first use and collected in the [glossary](glossary.md).
 
@@ -375,7 +375,7 @@ Send the Denver question exactly as written. Read the reply, the pill, and the n
 
 ## 9. A way past the cutoff: tool calls
 
-The model cannot know Denver's weather. Our server can find out. Connecting the two is the subject of lab 3, **Tools**, and this chapter is the handoff. You have now seen every piece the handoff is made of — tokens, sampling, messages and roles, the context window, usage across requests — and a tool call is nothing but those pieces in a particular order.
+The model cannot know Denver's weather. Our server can find out. Connecting the two is the subject of lab 4, **Tools**, and this chapter is the handoff. You have now seen every piece the handoff is made of — tokens, sampling, messages and roles, the context window, usage across requests — and a tool call is nothing but those pieces in a particular order.
 
 ### The chip
 

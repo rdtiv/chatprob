@@ -1,6 +1,6 @@
 # Decide
 
-Lab 4 of 7. Open it at `/?mode=decide`. Older links that say `evaluate` or `decision` open the same lab.
+Lab 5 of 8. Open it at `/?mode=decide`. Older links that say `evaluate` or `decision` open the same lab.
 
 A decision model does not write. It reads one situation, such as a support ticket, and gives every option you listed a score. Then your own rules decide what happens next.
 
@@ -21,7 +21,7 @@ A decision model does not write. It reads one situation, such as a support ticke
 4. Under **Now change something**, press **Add a refund request**. One sentence is added to the ticket and it is scored again. Watch "Chance of yes" rise.
 5. Edit the subject or the message yourself and press **Score it again**.
 
-The other examples are **Cancel my plan**, a ticket that is hard to read, **Parts came back**, a piece of mail with different questions, and **Should we call the tool?**, which asks the decision model the question behind lab 3: does this need a live lookup.
+The other examples are **Cancel my plan**, a ticket that is hard to read, **Parts came back**, a piece of mail with different questions, and **Should we call the tool?**, which asks the decision model the question behind lab 4: does this need a live lookup.
 
 ## What to notice
 
@@ -32,7 +32,7 @@ The other examples are **Cancel my plan**, a ticket that is hard to read, **Part
 
 The Queue and Severity cards have a small **details** link that shows a second number, confidence. It measures how much one option stands out from the rest, and the lines ignore it.
 
-Next: [Agent](agent.md), lab 5 of 7, the tool call from lab 3 repeated in a loop until the task is done.
+Next: [Agent](agent.md), lab 6 of 8, the tool call from lab 4 repeated in a loop until the task is done.
 
 ## For maintainers
 
