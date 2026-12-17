@@ -1,6 +1,6 @@
 # Glossary
 
-Every term the seven labs and [Inside ChatProb](inside-chatprob.md) use, in alphabetical order. Each entry starts with a plain definition and ends with the lab page or the walkthrough chapter that first needs it. The walkthrough also uses bold for the labels you will see on screen and for the rules of its one sitting; only the terms below are glossary terms.
+Every term the eight labs and [Inside ChatProb](inside-chatprob.md) use, in alphabetical order. Each entry starts with a plain definition and ends with the lab page or the walkthrough chapter that first needs it. The walkthrough also uses bold for the labels you will see on screen and for the rules of its one sitting; only the terms below are glossary terms.
 
 ## agent
 
@@ -192,7 +192,7 @@ Forwarding each token to the browser as it is produced, rather than holding the 
 
 ## system prompt
 
-A message with the role `system`, placed before the conversation, that shifts token odds from word 1 to steer voice, format and boundaries while remaining text rather than enforced code. See [Prompt](prompt.md) and [chapter 5](inside-chatprob.md#5-three-replies-from-one-prompt).
+A message with the role `system`, placed before the conversation, that shifts token odds from word 1 to steer voice, format and boundaries while remaining text rather than enforced code — lab 2 sends a quiet one for reply variety, and lab 3 lets you edit it directly. See [Prompt](prompt.md) and [chapter 5](inside-chatprob.md#5-three-replies-from-one-prompt).
 
 ## temperature
 

@@ -85,13 +85,14 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
   const [run, setRun] = useState(null);
   const [leftActive, setLeftActive] = useState(0);
   const [rightActive, setRightActive] = useState(0);
-  const [previousRightSummary, setPreviousRightSummary] = useState(null);
+  const [previousRightSnapshot, setPreviousRightSnapshot] = useState(null);
   const [whatIf, setWhatIf] = useState({ temperature: 1, topP: 1 });
 
   const abortRef = useRef(null);
   const runIdRef = useRef(0);
   const rootRef = useRef(null);
   const lanesRef = useRef(null);
+  const actionRowRef = useRef(null);
   const [allowStart] = useState(() => createStartGuard());
 
   const isRunning = run?.status === 'running';
@@ -131,7 +132,7 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
     setRun(null);
     setLeftActive(0);
     setRightActive(0);
-    setPreviousRightSummary(null);
+    setPreviousRightSnapshot(null);
     setWhatIf({ temperature: 1, topP: 1 });
   }, [cancelInFlight]);
 
@@ -141,40 +142,66 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
     const example = exampleById(id);
     if (!example) return;
     cancelInFlight();
+    const initialTemp = example.temperature ?? PROMPT_DEFAULT_TEMPERATURE;
     setSelectedId(example.id);
     setUserPrompt(example.userPrompt);
     setLeftLabel(example.leftLabel);
     setLeftSystem(example.leftSystem);
     setRightLabel(example.rightLabel);
     setRightSystem(example.rightSystem);
-    setTemperature(example.temperature ?? PROMPT_DEFAULT_TEMPERATURE);
+    setTemperature(initialTemp);
     setRun(null);
     setLeftActive(0);
     setRightActive(0);
-    setPreviousRightSummary(null);
+    setPreviousRightSnapshot(null);
+    setWhatIf({ temperature: initialTemp, topP: 1 });
   }, [cancelInFlight]);
 
   const backToExamples = useCallback(() => {
     cancelInFlight();
     setSelectedId(null);
     setRun(null);
-    setPreviousRightSummary(null);
+    setPreviousRightSnapshot(null);
   }, [cancelInFlight]);
 
   const stop = useCallback(() => {
     cancelInFlight();
     setRun((prev) => stopPromptRun(prev));
+    queueMicrotask(() => {
+      actionRowRef.current?.querySelector('button')?.focus();
+    });
   }, [cancelInFlight]);
 
+  const bothLanesDone =
+    run?.status === 'done' &&
+    run.left?.status === 'done' &&
+    run.right?.status === 'done';
+
   const currentRightSummary = useMemo(() => {
-    if (!run || run.status === 'running') return null;
+    if (!bothLanesDone) return null;
     return summarizeLane(run.right?.completions, rightActive);
-  }, [run, rightActive]);
+  }, [bothLanesDone, run, rightActive]);
+
+  const currentRightBaselineSummary = useMemo(() => {
+    if (!bothLanesDone) return null;
+    return summarizeLane(run.right?.completions, 0);
+  }, [bothLanesDone, run]);
 
   const currentLeftSummary = useMemo(() => {
-    if (!run || run.status === 'running') return null;
+    if (!bothLanesDone) return null;
     return summarizeLane(run.left?.completions, leftActive);
-  }, [run, leftActive]);
+  }, [bothLanesDone, run, leftActive]);
+
+  const currentRightSnapshot = useMemo(() => {
+    if (!bothLanesDone || !currentRightBaselineSummary) return null;
+    return {
+      summary: currentRightBaselineSummary,
+      rightSystem: run.right?.systemPrompt ?? '',
+      userPrompt: run.userPrompt ?? '',
+      temperature: run.temperature,
+      status: run.status,
+    };
+  }, [bothLanesDone, currentRightBaselineSummary, run]);
 
   const startRun = useCallback(async (overrides = {}) => {
     if (isRunning) return;
@@ -189,8 +216,17 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
     const nextRightSystem = overrides.rightSystem ?? rightSystem;
     const nextTemp = overrides.temperature ?? temperature;
 
-    if (currentRightSummary) {
-      setPreviousRightSummary(currentRightSummary);
+    if (overrides.syncInputs) {
+      setUserPrompt(nextUser);
+      setLeftLabel(nextLeftLabel);
+      setLeftSystem(nextLeftSystem);
+      setRightLabel(nextRightLabel);
+      setRightSystem(nextRightSystem);
+      setTemperature(nextTemp);
+    }
+
+    if (currentRightSnapshot) {
+      setPreviousRightSnapshot(currentRightSnapshot);
     }
 
     cancelInFlight();
@@ -200,6 +236,7 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
 
     setLeftActive(0);
     setRightActive(0);
+    setWhatIf({ temperature: nextTemp, topP: 1 });
     setRun(startPromptRun({
       userPrompt: nextUser,
       leftLabel: nextLeftLabel,
@@ -290,7 +327,7 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
   }, [
     allowStart,
     cancelInFlight,
-    currentRightSummary,
+    currentRightSnapshot,
     isRunning,
     leftLabel,
     leftSystem,
@@ -302,27 +339,14 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
 
   const applyChange = useCallback((change) => {
     if (!change || isRunning) return;
-    const nextUser = change.userPrompt ?? userPrompt;
-    const nextLeftLabel = change.leftLabel ?? leftLabel;
-    const nextLeftSystem = change.leftSystem ?? leftSystem;
-    const nextRightLabel = change.rightLabel ?? rightLabel;
-    const nextRightSystem = change.rightSystem ?? rightSystem;
-    const nextTemp = change.temperature ?? PROMPT_DEFAULT_TEMPERATURE;
-
-    setUserPrompt(nextUser);
-    setLeftLabel(nextLeftLabel);
-    setLeftSystem(nextLeftSystem);
-    setRightLabel(nextRightLabel);
-    setRightSystem(nextRightSystem);
-    setTemperature(nextTemp);
-
     startRun({
-      userPrompt: nextUser,
-      leftLabel: nextLeftLabel,
-      leftSystem: nextLeftSystem,
-      rightLabel: nextRightLabel,
-      rightSystem: nextRightSystem,
-      temperature: nextTemp,
+      userPrompt: change.userPrompt ?? userPrompt,
+      leftLabel: change.leftLabel ?? leftLabel,
+      leftSystem: change.leftSystem ?? leftSystem,
+      rightLabel: change.rightLabel ?? rightLabel,
+      rightSystem: change.rightSystem ?? rightSystem,
+      temperature: change.temperature ?? PROMPT_DEFAULT_TEMPERATURE,
+      syncInputs: true,
     });
   }, [isRunning, leftLabel, leftSystem, rightLabel, rightSystem, startRun, userPrompt]);
 
@@ -341,19 +365,19 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
   );
 
   const previousDiff = useMemo(
-    () => compareWithPrevious(previousRightSummary, currentRightSummary),
-    [previousRightSummary, currentRightSummary],
+    () => compareWithPrevious(previousRightSnapshot, currentRightSnapshot),
+    [previousRightSnapshot, currentRightSnapshot],
   );
 
   const verdict = useMemo(() => {
-    if (!run || run.status !== 'done' || !comparison) return null;
+    if (!bothLanesDone || !comparison) return null;
     return promptVerdict({
       leftSystem: run.left?.systemPrompt,
       rightSystem: run.right?.systemPrompt,
       comparison,
       temperature: run.temperature,
     });
-  }, [run, comparison]);
+  }, [bothLanesDone, run, comparison]);
 
   const receipt = useMemo(() => buildPromptReceipt(run), [run]);
 
@@ -454,6 +478,7 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
                 <div className="prompt-input-col is-baseline">
                   <div className="prompt-field-head">
                     <label className="prompt-field-label" htmlFor="prompt-left-system">
+                      <span className="sr-only">Left system prompt: </span>
                       {leftLabel}
                     </label>
                     <span className="prompt-token-pill">
@@ -468,8 +493,9 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
                     value={leftSystem}
                     disabled={isRunning}
                     onChange={(e) => {
-                      setLeftSystem(e.target.value);
-                      if (!e.target.value.trim()) setLeftLabel('Baseline (no system prompt)');
+                      const nextVal = e.target.value;
+                      setLeftSystem(nextVal);
+                      setLeftLabel(nextVal.trim() ? 'Custom baseline' : 'Baseline (no system prompt)');
                     }}
                     placeholder="No system prompt — raw model default"
                   />
@@ -523,7 +549,7 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
                 </div>
               </div>
 
-              <div className="prompt-action-row">
+              <div ref={actionRowRef} className="prompt-action-row">
                 <RunButton
                   labels={RUN_LABELS.prompt}
                   state={runState}
@@ -571,8 +597,10 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
                           bare
                         />
                       </SamplingProvider>
-                    ) : (
+                    ) : run.left.status === 'running' ? (
                       <p className="code-running">Waiting for baseline tokens…</p>
+                    ) : (
+                      <p className="code-stopped-note">No reply came back from this lane.</p>
                     )}
                   </section>
 
@@ -601,8 +629,10 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
                           bare
                         />
                       </SamplingProvider>
-                    ) : (
+                    ) : run.right.status === 'running' ? (
                       <p className="code-running">Waiting for steered tokens…</p>
+                    ) : (
+                      <p className="code-stopped-note">No reply came back from this lane.</p>
                     )}
                   </section>
                 </div>
@@ -617,7 +647,7 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
                     </div>
                     <div className="prompt-shift-grid">
                       <div className="prompt-shift-metric">
-                        <span className="prompt-shift-label">Opening odds (word 1)</span>
+                        <span className="prompt-shift-label">Top token 1 (highest odds)</span>
                         <span className="prompt-shift-pair">
                           <span className="prompt-shift-val">{comparison.opening.left}</span>
                           <span className="prompt-shift-arrow" aria-hidden="true">→</span>
@@ -668,14 +698,14 @@ const PromptWorkbench = forwardRef(function PromptWorkbench(
 
                 {run.requests && (
                   <ExactRequest
-                    note="These are the exact two JSON requests our server sent in parallel. Notice the only difference is the system message placed ahead of your user message."
+                    note="These are the exact two JSON requests our server sent in parallel. The system message is the only part that differs between them."
                   >
                     <div className="lab-exact-block">
-                      <p className="lab-exact-role">Request 1 · Baseline ({run.left.label})</p>
+                      <p className="lab-exact-role">Request 1 · {run.left.label}</p>
                       <pre className="request-echo-message">{JSON.stringify(run.requests.left, null, 2)}</pre>
                     </div>
                     <div className="lab-exact-block">
-                      <p className="lab-exact-role">Request 2 · System prompt ({run.right.label})</p>
+                      <p className="lab-exact-role">Request 2 · {run.right.label}</p>
                       <pre className="request-echo-message is-new">{JSON.stringify(run.requests.right, null, 2)}</pre>
                     </div>
                   </ExactRequest>

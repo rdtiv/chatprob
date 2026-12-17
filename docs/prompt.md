@@ -22,7 +22,7 @@ The fourth example, **Tune a customer reply**, compares a generic customer-servi
 - **Steering happens before word 1.** Putting instructions ahead of your message reshapes the probability distribution at every token position, starting with the opening word.
 - **Tight prompts lower variation.** Constrained templates reduce the number of plausible choices per word and push the 3-reply fork further into the response, whereas open-ended voice prompts keep variation high.
 - **Prompts are text, not enforcement.** When a business policy cannot fail, software checks or server-owned tool rules must enforce it alongside the prompt.
-- **See the exact request** shows both JSON bodies sent in parallel: the only difference is the `system` message placed ahead of the `user` message.
+- **See the exact request** shows both JSON bodies sent in parallel: the `system` message is the only part that differs between them.
 
 Next: [Tools](tools.md), lab 4 of 8, where the model writes a request and our server runs it.
 
@@ -31,4 +31,4 @@ Next: [Tools](tools.md), lab 4 of 8, where the model writes a request and our se
 - **Route.** `POST /api/prompt`. Sends two parallel OpenAI Chat Completions requests (`gpt-4o-mini`, `n: 3`, `logprobs: true`, `top_logprobs: 5`) and streams both lanes as NDJSON. Stays direct on the OpenAI SDK because per-token logprobs are required for the heatmaps.
 - **Screen.** `components/PromptWorkbench.js` and `styles/prompt.css`. Reuses `components/Message.js` in `bare` mode so both columns share the token heatmap, clickable top-five card and 3-reply tabs.
 - **Logic.** `lib/promptLab.js` (examples, validation, lane summaries and shift comparison) and `lib/promptSession.js` (client NDJSON reducer).
-- **Tests.** `lib/promptLab.test.js` and `lib/promptSession.test.js`.
+- **Tests.** `lib/promptLab.test.js`, `lib/promptSession.test.js` and `lib/promptRoute.test.js`.

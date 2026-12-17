@@ -449,6 +449,24 @@
   line-height: 1.5;
 }
 
+.prompt-workbench .tools-verdict.is-ok {
+  border-color: var(--ok-line);
+  background: var(--ok-soft);
+}
+
+.prompt-workbench .tools-verdict.is-ok .tools-verdict-title {
+  color: var(--ok);
+}
+
+.prompt-workbench .tools-verdict.is-amber {
+  border-color: var(--accent-2-line);
+  background: var(--accent-2-soft);
+}
+
+.prompt-workbench .tools-verdict.is-amber .tools-verdict-title {
+  color: var(--accent-2-text);
+}
+
 @media (max-width: 720px) {
   .prompt-setup-card {
     padding: 16px;
